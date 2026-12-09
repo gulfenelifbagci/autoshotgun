@@ -20,7 +20,8 @@ process METASPADES {
     script:
     def mem = Math.max(1, (task.memory.toGiga() * 0.95) as int)
     """
-    metaspades.py -1 ${reads[0]} -2 ${reads[1]} -o asm -t ${task.cpus} -m ${mem}
+    # --phred-offset 33: Illumina since 2011; auto-detection fails when qualities are uniform
+    metaspades.py -1 ${reads[0]} -2 ${reads[1]} -o asm -t ${task.cpus} -m ${mem} --phred-offset 33
     cp asm/contigs.fasta ${meta.id}_contigs.fa
     gzip -c ${meta.id}_contigs.fa > ${meta.id}_contigs.fa.gz
     cp asm/spades.log ${meta.id}_spades.log

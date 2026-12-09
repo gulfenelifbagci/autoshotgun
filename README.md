@@ -85,7 +85,7 @@ These are the "why this value" decisions. Each one is a parameter, but changing 
 | host removal | minimap2 `-ax sr`; keep pairs with **both** reads unmapped (`-f 12 -F 256`) | A pair with one host read is removed completely, so no host fragment leaks through on a mate. minimap2 is faster than bowtie2 on a 3 Gb genome and has similar sensitivity for short reads. |
 | MetaPhlAn | 4.1.1, `mpa_vJun23_CHOCOPhlAnSGB_202403` | This is the database the HUMAnN 3.9 ChocoPhlAn files are built from. Mixing database versions breaks HUMAnN's taxonomic step. |
 | HUMAnN | 3.9, reuses the MetaPhlAn profile; outputs in CPM and relative abundance | MetaPhlAn is not run twice. CPM does not depend on sequencing depth, so it suits statistics. |
-| assembly | metaSPAdes per sample | Highest contiguity for single-sample metagenomes. One assembly per sample keeps strain variation apart; co-assembly merges strains into fragmented consensus. |
+| assembly | metaSPAdes per sample, `--phred-offset 33` | Highest contiguity for single-sample metagenomes. One assembly per sample keeps strain variation apart; co-assembly merges strains into fragmented consensus. |
 | contigs | ≥ 2,000 bp for binning | Below ~2 kb the tetranucleotide frequency is too noisy for binning (MetaBAT2's own recommended minimum is 1,500 bp). |
 | coverage | every sample's reads mapped to every assembly (bowtie2 `--sensitive`) | Coverage that co-varies across samples is the strongest binning signal. It gave clearly more and cleaner MAGs than single-sample coverage in our data. |
 | MetaBAT2 / CONCOCT | `--seed 42` / `-s 42`; CONCOCT on 10 kb pieces | Without a seed the bins differ between runs. Cutting long contigs into pieces keeps them from dominating CONCOCT's clustering. |
