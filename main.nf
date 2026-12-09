@@ -290,7 +290,10 @@ workflow {
 
         // ---------------------------------------------------------------- assembly and binning
         if (!params.skip_assembly) {
-            METASPADES(ch_clean)
+            // SPAdes working folders that survive a stopped attempt (see modules/local/metaspades.nf)
+            def spades_checkpoints = file("${workflow.workDir}/spades_checkpoints")
+            spades_checkpoints.mkdirs()
+            METASPADES(ch_clean, spades_checkpoints.toString())
             METAQUAST(METASPADES.out.contigs
                 .toSortedList { a, b -> a[0].id <=> b[0].id }
                 .map { list -> [list.collect { x -> x[0].id }, list.collect { x -> x[1] }] })

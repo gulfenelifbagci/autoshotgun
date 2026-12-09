@@ -81,29 +81,35 @@ screen -r autoshotgun                      #    and attach again (Ctrl-A, D to l
 - **Don't type `exit` inside screen while the run is going.** That closes the session and stops Nextflow. Type `exit` once the run has finished.
 - **Check without attaching:** `squeue -u $USER` lists the running jobs, and `tail -f .nextflow.log` in the pipeline folder follows the log (`Ctrl-C` stops following; the run continues).
 
-### Alternative: Nextflow as a SLURM job
+### Alternative: Nextflow as a chain of debug jobs (past the 4 h limit)
 
-Nextflow can also run as a 1-core SLURM job; then it survives even a reboot of the login node. The catch on TRUBA is the time limit. Nextflow has to run until the last step is done:
-- **`debug`** stops jobs after 4 h. Use it only for short runs, such as the test.
-- **`hamsi`** has no such short limit, but it requires 56 cores per job, and a manager that mostly waits would hold a whole node for days.
+`debug` starts jobs at once, but stops them after 4 h. `truba/run_on_debug.sh` runs Nextflow itself as a 1-core `debug` job, and keeps the run going past 4 h:
 
-So for real runs use `screen`, and use a job only for short runs:
+1. At its start, the job submits the next round, which waits for it to end (`--dependency=afterany`).
+2. 10 minutes before the 4 h limit, it stops Nextflow cleanly.
+3. The next round starts and continues with `-resume`.
+4. When the pipeline finishes, or fails for another reason, the waiting round is cancelled, so the chain ends.
+
+Submit it from the autoshotgun folder. Everything after the script name is passed to `nextflow run main.nf`:
 
 ```bash
-#!/bin/bash
-#SBATCH -J autoshotgun_main
-#SBATCH -p debug
-#SBATCH -c 1
-#SBATCH -t 04:00:00
-#SBATCH -o autoshotgun_main_%j.log
-module load lib/java/jdk-17
-export PATH=/arf/scratch/$USER/bin:$PATH
-export NXF_VER=26.10.7
 cd /arf/scratch/$USER/autoshotgun
-nextflow run main.nf -profile test,truba,singularity --truba_queue debug -resume
+sbatch truba/run_on_debug.sh -profile truba,singularity --truba_queue debug --input samplesheet.csv --outdir results ...
+squeue -u $USER                  # autoshotgun_nf (Nextflow), the next round (waiting: Dependency) and the tool jobs
+tail -f autoshotgun_nf_*.log     # Nextflow's output, one log file per round
 ```
 
-Save the script as `run_nextflow.sh` and submit it with `sbatch run_nextflow.sh`. This only works if compute nodes are allowed to submit jobs (`sbatch`), which was not tested on TRUBA. Check the log file it writes for "sbatch: command not found" or a permission error.
+No `screen` is needed: everything is a SLURM job. To stop the whole run, cancel the next round first, then the running round: `scancel -n autoshotgun_nf`.
+
+**Steps longer than 4 h.** Every tool job on `debug` also has the 4 h limit:
+- **metaSPAdes continues where it stopped.** Its working folder is kept in `work/spades_checkpoints/<sample>`. The next attempt continues from SPAdes' last checkpoint (`--restart-from last`) instead of starting over. On `debug` it gets up to 6 retries, so up to 28 h in 4 h pieces. One SPAdes stage must still fit in 4 h; for very deep samples use `--truba_queue hamsi`.
+- **Other steps cannot continue part-way.** A step stopped at 4 h fails, and the error says so (exit status 140). On our data every other step takes well under 4 h with 56 cores. If one does not, run with `--truba_queue hamsi`.
+- **Steps running when a round ends** are stopped, and run again in the next round.
+
+**Limits of the chain:**
+- **Round limit:** at most 12 rounds (48 h) by default, so a run that never finishes cannot loop forever. Change it with `sbatch --export=ALL,AUTOSHOTGUN_MAX_ROUNDS=20 truba/run_on_debug.sh ...`.
+- **Cores:** the Nextflow job takes 1 core. With 4 tool jobs of 56 cores, that is 225 cores, one over the 224-core `debug` limit, so the 4th tool job waits until another ends.
+- **Not yet tested on TRUBA:** the chain was tested locally with a simulated SLURM. It needs compute nodes to be allowed to run `sbatch`. If they are not, the first round's log says "could not submit the next round". Then use `screen` instead.
 
 ## 3. When something goes wrong
 
@@ -128,8 +134,9 @@ Save the script as `run_nextflow.sh` and submit it with `sbatch run_nextflow.sh`
 | cores per job | 56 for every multi-core step, 1 for small steps | 56 (hamsi requires it) |
 | memory | 110 GB per 56-core job (2011 MB per CPU, under the 2170 MB limit) | the same |
 | jobs at once | 4, which is TRUBA's 224-core user limit | 4 |
-| use for | the test, small runs | real data: metaSPAdes and GTDB-Tk need more than 4 h, and GTDB-Tk needs more memory per CPU than `debug` allows |
+| use for | the test; real data with `truba/run_on_debug.sh` (starts at once) | real data when a step needs more than 4 h (one SPAdes stage, a very deep sample); waits in the queue longer |
 
 Other settings in `conf/truba.config`:
 - **Job names** contain only letters, digits and `_ . -`, because TRUBA's `sbatch` refuses `( ) [ ] { }`, spaces and Turkish letters.
-- **Memory** is sent per CPU (`--mem-per-cpu`), because TRUBA limits memory per CPU.
+- **Memory** is sent per CPU (`--mem-per-cpu`), because TRUBA limits memory per CPU. GTDB-Tk is the exception: it asks for `--mem=170G` per node, which runs on `debug` although it is more than 2170 MB per CPU.
+- **No retry after the 4 h limit** on `debug` (exit 140): the same limit would stop the retry too. metaSPAdes is the exception: it retries from its checkpoint.

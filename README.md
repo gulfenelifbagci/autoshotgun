@@ -150,7 +150,10 @@ nextflow run main.nf -profile truba,singularity --truba_queue hamsi --input samp
 
 - **Keep Nextflow running.** SLURM jobs continue after logout, but Nextflow itself runs on the login node and submits each next step. If it stops, the pipeline stops. `screen` keeps it running.
 - **`-resume`** continues any stopped run from the last finished step.
-- **Queue:** use `hamsi` for real data. `debug` has a 4 h limit, which suits the test only.
+- **Queue:** `debug` starts at once but stops jobs after 4 h. To run past 4 h on `debug`, submit Nextflow as a chain of `debug` jobs:
+  `sbatch truba/run_on_debug.sh -profile truba,singularity --truba_queue debug --input samplesheet.csv ...`.
+  Each round resubmits the next one and continues with `-resume`, and metaSPAdes continues from its checkpoint. No `screen` is needed.
+  `hamsi` (3 days per job) waits longer in the queue; use it when a single step needs more than 4 h.
 
 `conf/truba.config` follows these TRUBA rules:
 - **Cores:** every multi-core job asks for 56 cores (hamsi requires it).

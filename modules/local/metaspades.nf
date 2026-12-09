@@ -7,9 +7,13 @@ process METASPADES {
     container "${ workflow.containerEngine in ['singularity', 'apptainer']
         ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/bd/bd1aa46fe63e43f2a7bcd7cafded3236b4830bd8ec78adec0c9140e5330d908f/data'
         : 'community.wave.seqera.io/library/spades:4.3.0--ca99aa8b3ff910f5' }"
+    // the checkpoint folder is outside the task folder: make it visible inside the container
+    containerOptions { workflow.containerEngine == 'docker' ? "-v ${checkpoints}:${checkpoints}"
+                     : (workflow.containerEngine in ['singularity', 'apptainer'] ? "-B ${checkpoints}" : '') }
 
     input:
     tuple val(meta), path(reads)
+    val checkpoints   // folder for SPAdes working folders that outlive one attempt (a value: does not change the task hash)
 
     output:
     tuple val(meta), path("${meta.id}_contigs.fa"), emit: contigs
@@ -20,12 +24,24 @@ process METASPADES {
     script:
     def mem = Math.max(1, (task.memory.toGiga() * 0.95) as int)
     """
-    # --phred-offset 33: Illumina since 2011; auto-detection fails when qualities are uniform
-    metaspades.py -1 ${reads[0]} -2 ${reads[1]} -o asm -t ${task.cpus} -m ${mem} --phred-offset 33
-    cp asm/contigs.fasta ${meta.id}_contigs.fa
+    # The SPAdes folder is kept outside the task folder, so an attempt stopped by a time limit (e.g. TRUBA debug, 4 h)
+    # is continued by the next attempt from SPAdes' last checkpoint (--restart-from last) instead of starting over.
+    ASM="${checkpoints}/${meta.id}"
+    # what the folder was built from (read file names and sizes): a folder from other reads is never continued
+    STAMP=\$(ls -lL ${reads[0]} ${reads[1]} | awk '{print \$5, \$NF}')
+    if [ -d "\$ASM/pipeline_state" ] && [ "\$(cat "\$ASM/autoshotgun_input.txt" 2>/dev/null)" = "\$STAMP" ]; then
+        echo "Continuing the assembly from its last checkpoint in \$ASM"
+        metaspades.py --restart-from last -o "\$ASM" -t ${task.cpus} -m ${mem}
+    else
+        rm -rf "\$ASM" && mkdir -p "\$ASM"
+        echo "\$STAMP" > "\$ASM/autoshotgun_input.txt"
+        # --phred-offset 33: Illumina since 2011; auto-detection fails when qualities are uniform
+        metaspades.py -1 ${reads[0]} -2 ${reads[1]} -o "\$ASM" -t ${task.cpus} -m ${mem} --phred-offset 33
+    fi
+    cp "\$ASM/contigs.fasta" ${meta.id}_contigs.fa
     gzip -c ${meta.id}_contigs.fa > ${meta.id}_contigs.fa.gz
-    cp asm/spades.log ${meta.id}_spades.log
-    rm -rf asm   # K*/ and tmp/ take many GB
+    cp "\$ASM/spades.log" ${meta.id}_spades.log
+    rm -rf "\$ASM"   # K*/ and tmp/ take many GB
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":

@@ -9,6 +9,9 @@ Tested on TRUBA: `-profile test,truba,singularity` runs to the end (16 min).
 - Test profile: no fixed 6 GB for metaSPAdes, so `-profile test,truba` gets truba's 110 GB (metaSPAdes ran out of memory with 56 threads).
 - Nextflow 26: per-sample output folders (HUMAnN, bowtie2 logs) are set as closures; 26.10.7 refused the old form.
 - CI: lint and the stub run on Nextflow 25.10.4 and 26.10.7.
+- TRUBA debug past 4 h: `truba/run_on_debug.sh` runs Nextflow as a chain of debug jobs (each round submits the next with `--dependency=afterany`, stops Nextflow 10 min before the limit, the next round resumes; the chain ends when the pipeline does).
+- metaSPAdes keeps its working folder in `work/spades_checkpoints/` and continues from SPAdes' last checkpoint after a stopped attempt; on debug up to 6 retries.
+- TRUBA: GTDB-Tk asks for `--mem=170G` per node (runs on debug); no retry after the 4 h limit on debug for other steps.
 - docs/truba.md: Java module, Nextflow install and version, `screen` vs. a SLURM job for Nextflow, lock errors, queues.
 
 ## v0.1.0 (2026-12-09)
