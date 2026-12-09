@@ -1,0 +1,56 @@
+title: "autoshotgun"
+subtitle: "Shotgun metagenomics: reads, assemblies, MAGs and resistance genes"
+report_comment: >
+  QC summary of one autoshotgun run. Full tables are in the summary/ folder of the results.
+
+# FastQC from three stages: raw, after Trimmomatic, after host removal
+fn_clean_exts:
+  - "_fastqc.zip"
+  - ".bowtie2.log"
+  - "_trimmomatic.log"
+
+module_order:
+  - fastqc:
+      name: "FastQC (raw)"
+      anchor: "fastqc_raw"
+      path_filters_exclude: ["*_trimmed_*", "*_clean_*"]
+  - trimmomatic
+  - fastqc:
+      name: "FastQC (after Trimmomatic)"
+      anchor: "fastqc_trimmed"
+      path_filters: ["*_trimmed_*"]
+  - fastqc:
+      name: "FastQC (after host removal)"
+      anchor: "fastqc_clean"
+      path_filters: ["*_clean_*"]
+  - quast
+  - bowtie2
+
+report_section_order:
+  sample_summary:
+    order: 1000
+  mags_per_sample:
+    order: 900
+  card_location:
+    order: 800
+  software_versions:
+    order: -1000
+
+custom_data:
+  sample_summary:
+    file_format: "tsv"
+  mags_per_sample:
+    file_format: "tsv"
+  card_location:
+    file_format: "tsv"
+
+sp:
+  sample_summary:
+    fn: "sample_summary_mqc.tsv"
+  mags_per_sample:
+    fn: "mags_per_sample_mqc.tsv"
+  card_location:
+    fn: "card_location_mqc.tsv"
+
+export_plots: false
+disable_version_detection: true

@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use autoshotgun, please cite it as below, together with the tools it runs (see README)."
+title: "autoshotgun: a fixed shotgun metagenomics workflow from reads to MAGs and resistance genes"
+version: 0.1.0
+date-released: 2026-12-09
+license: MIT
+type: software
+# TODO before the first release: add every author (family-names, given-names, affiliation, orcid)
+authors:
+  - family-names: "TODO"
+    given-names: "TODO"
+    affiliation: "TODO"
+keywords:
+  - metagenomics
+  - MAG
+  - antimicrobial resistance
+  - Nextflow

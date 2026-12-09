@@ -1,0 +1,5 @@
+sample,run,fastq_1,fastq_2
+A,run1,reads/A_run1_R1.fastq.gz,reads/A_run1_R2.fastq.gz
+A,run2,reads/A_run2_R1.fastq.gz,reads/A_run2_R2.fastq.gz
+B,run1,reads/B_run1_R1.fastq.gz,reads/B_run1_R2.fastq.gz
+C,run1,reads/C_run1_R1.fastq.gz,reads/C_run1_R2.fastq.gz

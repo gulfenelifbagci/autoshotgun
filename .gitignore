@@ -1,0 +1,10 @@
+work/
+.nextflow/
+.nextflow.log*
+results*/
+res_*/
+null/
+samplesheet_draft.csv
+__pycache__/
+*.pyc
+.DS_Store

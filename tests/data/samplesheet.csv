@@ -1,0 +1,5 @@
+sample,run,fastq_1,fastq_2
+T1,run1,T1_run1_R1.fastq.gz,T1_run1_R2.fastq.gz
+T1,run2,T1_run2_R1.fastq.gz,T1_run2_R2.fastq.gz
+T2,run1,T2_run1_R1.fastq.gz,T2_run1_R2.fastq.gz
+T3,run1,T3_run1_R1.fastq.gz,T3_run1_R2.fastq.gz

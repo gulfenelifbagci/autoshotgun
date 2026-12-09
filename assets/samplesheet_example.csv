@@ -1,0 +1,4 @@
+sample,run,fastq_1,fastq_2,md5_1,md5_2
+P01,run1,/data/reads/P01_run1_R1.fastq.gz,/data/reads/P01_run1_R2.fastq.gz,,
+P01,run2,/data/reads/P01_run2_R1.fastq.gz,/data/reads/P01_run2_R2.fastq.gz,,
+P02,run1,/data/reads/P02_run1_R1.fastq.gz,/data/reads/P02_run1_R2.fastq.gz,,
