@@ -82,7 +82,7 @@ jobs:
         run: |
           cat results_test/summary/sample_summary.tsv
           # host reads must be gone: every sample keeps < 100 % and > 0 read pairs, and loses some host
-          awk -F'\t' 'NR > 1 && ($4 <= 0 || $4 >= 10) {print "unexpected host %: " $0; bad = 1} END {exit bad}' results_test/reads/host_removal/*_host_removal.tsv
+          awk -F'\t' 'FNR > 1 && ($4 <= 0 || $4 >= 10) {print "unexpected host %: " $0; bad = 1} END {exit bad}' results_test/reads/host_removal/*_host_removal.tsv
           # T1 was given as two runs: they must be joined
           grep -q 'run1,run2' results_test/reads/prepare/T1_reads.tsv
           test -s results_test/multiqc/multiqc_report.html
