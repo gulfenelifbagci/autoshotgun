@@ -22,6 +22,6 @@ process MULTIQC {
 
     stub:
     """
-    touch multiqc_report.html; mkdir multiqc_report_data
+    echo '<html><body>autoshotgun stub report</body></html>' > multiqc_report.html; mkdir multiqc_report_data
     """
 }
