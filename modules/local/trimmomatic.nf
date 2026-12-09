@@ -29,14 +29,16 @@ process TRIMMOMATIC {
     test -s "\$ADAPTERS" || { echo "Adapter file not found: \$ADAPTERS" >&2; exit 1; }
     export _JAVA_OPTIONS="-Xmx${heap}g"
 
-    trimmomatic PE -threads ${threads} \\
+    # -phred33: all Illumina data since 2011 (CASAVA 1.8); auto-detection fails when qualities are uniform
+    trimmomatic PE -threads ${threads} -phred33 \\
         ${reads[0]} ${reads[1]} \\
         ${meta.id}_trimmed_R1.fastq.gz ${meta.id}_unpaired_R1.fastq.gz \\
         ${meta.id}_trimmed_R2.fastq.gz ${meta.id}_unpaired_R2.fastq.gz \\
         ILLUMINACLIP:\$ADAPTERS:${params.trim_illuminaclip} \\
         LEADING:${params.trim_leading} TRAILING:${params.trim_trailing} \\
         SLIDINGWINDOW:${params.trim_slidingwindow} MINLEN:${params.trim_minlen} \\
-        2> ${meta.id}_trimmomatic.log
+        2> ${meta.id}_trimmomatic.log \\
+        || { echo "Trimmomatic failed for ${meta.id}:" >&2; tail -20 ${meta.id}_trimmomatic.log >&2; exit 1; }
     rm -f ${meta.id}_unpaired_R?.fastq.gz   # pairs whose partner was dropped are not used
     cat ${meta.id}_trimmomatic.log
 

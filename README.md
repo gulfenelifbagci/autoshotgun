@@ -81,7 +81,7 @@ These are the "why this value" decisions. Each one is a parameter, but changing 
 
 | step | setting | why |
 |---|---|---|
-| Trimmomatic | `ILLUMINACLIP:NexteraPE-PE.fa:2:30:10 LEADING:3 TRAILING:3 SLIDINGWINDOW:4:15 MINLEN:36` | Trimmomatic manual defaults. NexteraPE contains the TruSeq and Nextera adapters. Pairs whose partner is dropped are discarded, because every later step uses pairs. |
+| Trimmomatic | `-phred33 ILLUMINACLIP:NexteraPE-PE.fa:2:30:10 LEADING:3 TRAILING:3 SLIDINGWINDOW:4:15 MINLEN:36` | Trimmomatic manual defaults. NexteraPE contains the TruSeq and Nextera adapters. Pairs whose partner is dropped are discarded, because every later step uses pairs. Quality encoding is set to Phred+33 (all Illumina data since 2011) instead of auto-detected, which fails on uniform qualities. |
 | host removal | minimap2 `-ax sr`; keep pairs with **both** reads unmapped (`-f 12 -F 256`) | A pair with one host read is removed completely, so no host fragment leaks through on a mate. minimap2 is faster than bowtie2 on a 3 Gb genome and has similar sensitivity for short reads. |
 | MetaPhlAn | 4.1.1, `mpa_vJun23_CHOCOPhlAnSGB_202403` | This is the database the HUMAnN 3.9 ChocoPhlAn files are built from. Mixing database versions breaks HUMAnN's taxonomic step. |
 | HUMAnN | 3.9, reuses the MetaPhlAn profile; outputs in CPM and relative abundance | MetaPhlAn is not run twice. CPM does not depend on sequencing depth, so it suits statistics. |
