@@ -6,19 +6,25 @@ on:
   pull_request:
   workflow_dispatch:
 
-# a new push cancels the run still going for the same branch (saves Actions minutes on a private repo)
+# a new push cancels the run still going for the same branch
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   NXF_ANSI_LOG: false
-  NXF_VER: "25.10.4"
+  NXF_VER: "25.10.4"   # the real test; lint and stub also run on every version in the matrix below
   LC_ALL: C.UTF-8
 
 jobs:
   lint:
-    name: nextflow lint
+    name: nextflow lint (Nextflow ${{ matrix.nextflow }})
+    strategy:
+      fail-fast: false
+      matrix:
+        nextflow: ["25.10.4", "26.10.7"]   # the CI version and the version tested on TRUBA
+    env:
+      NXF_VER: ${{ matrix.nextflow }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -32,7 +38,13 @@ jobs:
         run: python3 -m py_compile bin/*.py tests/make_test_data.py
 
   stub:
-    name: stub run (all steps wired, no tools)
+    name: stub run (all steps wired, no tools) (Nextflow ${{ matrix.nextflow }})
+    strategy:
+      fail-fast: false
+      matrix:
+        nextflow: ["25.10.4", "26.10.7"]   # the CI version and the version tested on TRUBA
+    env:
+      NXF_VER: ${{ matrix.nextflow }}
     needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 15

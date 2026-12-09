@@ -134,19 +134,32 @@ Details: [docs/output.md](docs/output.md).
 
 ## Running on TRUBA
 
+Full guide: [docs/truba.md](docs/truba.md). It covers the one-time setup, how to keep a run alive after logout, and what to do when something fails. The short version:
+
 ```bash
-screen -S autoshotgun        # Nextflow only submits jobs and waits; keep it running after logout
-module load apps/java/17     # or any Java 17+
-nextflow run main.nf -profile truba,singularity --input samplesheet.csv --truba_queue debug ...
+# one-time setup (Java 8 on the login nodes is too old; Nextflow needs 17+)
+module load lib/java/jdk-17
+mkdir -p /arf/scratch/$USER/bin && cd /arf/scratch/$USER/bin && curl -s https://get.nextflow.io | bash
+export PATH=/arf/scratch/$USER/bin:$PATH NXF_VER=26.10.7     # also add these to ~/.bashrc
+
+# each run: inside screen, so the run survives logout (Ctrl-A, D to detach; screen -r autoshotgun to return)
+screen -S autoshotgun
+cd /arf/scratch/$USER/autoshotgun && git pull
+nextflow run main.nf -profile truba,singularity --truba_queue hamsi --input samplesheet.csv ... -resume
 ```
 
+- **Keep Nextflow running.** SLURM jobs continue after logout, but Nextflow itself runs on the login node and submits each next step. If it stops, the pipeline stops. `screen` keeps it running.
+- **`-resume`** continues any stopped run from the last finished step.
+- **Queue:** use `hamsi` for real data. `debug` has a 4 h limit, which suits the test only.
+
 `conf/truba.config` follows these TRUBA rules:
-- **Cores:** every job asks for 56 cores (hamsi requires it).
-- **Queue:** at most 4 jobs at once on `debug`, which is the 224-core user limit.
-- **Memory:** given per CPU (`--mem-per-cpu`), because TRUBA limits memory per CPU.
+- **Cores:** every multi-core job asks for 56 cores (hamsi requires it).
+- **Queue:** at most 4 jobs at once, which is the 224-core user limit.
+- **Memory:** given per CPU (`--mem-per-cpu`, 2011 MB, under the 2170 MB limit), because TRUBA limits memory per CPU.
+- **Job names:** only letters, digits and `_ . -`, because TRUBA's `sbatch` refuses parentheses, spaces and Turkish letters.
 - **Caches:** container and conda caches go in `/arf/scratch/$USER`, because the home quota is small.
 
-Use `--truba_queue hamsi` for jobs longer than 4 h (`debug` has a 4 h limit).
+Tested on TRUBA in December 2026: the full `-profile test,truba,singularity` run finished in 16 minutes.
 
 ## Testing
 
@@ -156,7 +169,7 @@ Use `--truba_queue hamsi` for jobs longer than 4 h (`debug` has a 4 h limit).
 | stub | every step and channel, no tools or databases (seconds) | `nextflow run main.nf -profile test_stub -stub` |
 | test | real tools on a small mock community: 3 genomes + host, 3 samples, one of them in two runs | `nextflow run main.nf -profile test,docker` |
 
-All three run in GitHub Actions on every push ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The test data is made by `tests/make_test_data.py`.
+Nextflow 25.04 or newer is needed; lint and the stub run are tested with Nextflow 25.10.4 and 26.10.7, the real test with 25.10.4. All three run in GitHub Actions on every push ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The test data is made by `tests/make_test_data.py`.
 
 ## Citations
 
