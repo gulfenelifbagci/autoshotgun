@@ -3,7 +3,7 @@
 process HUMANN {
     tag "${meta.id}"
     label 'process_high'
-    publishDir "${params.outdir}/read_based/humann/${meta.id}", mode: params.publish_dir_mode, pattern: '*.{tsv,log}'
+    publishDir path: { "${params.outdir}/read_based/humann/${meta.id}" }, mode: params.publish_dir_mode, pattern: '*.{tsv,log}'
 
     conda 'bioconda::humann=3.9 bioconda::metaphlan=4.1.1 bioconda::diamond=2.0.15 conda-forge::glpk'
     container "${ workflow.containerEngine in ['singularity', 'apptainer']

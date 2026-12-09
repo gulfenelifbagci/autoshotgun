@@ -2,7 +2,7 @@
 process BOWTIE2_MAP {
     tag "${asm.id}<-${rd.id}"
     label 'process_medium'
-    publishDir "${params.outdir}/binning/mapping/${asm.id}", mode: params.publish_dir_mode, pattern: '*.log'
+    publishDir path: { "${params.outdir}/binning/mapping/${asm.id}" }, mode: params.publish_dir_mode, pattern: '*.log'
 
     conda 'bioconda::bowtie2=2.5.5 bioconda::htslib=1.24 bioconda::samtools=1.24 conda-forge::pigz=2.8'
     container "${ workflow.containerEngine in ['singularity', 'apptainer']
