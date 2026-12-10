@@ -7,7 +7,7 @@
 [![run with conda](https://img.shields.io/badge/run%20with-conda-3EB049?logo=anaconda)](https://docs.conda.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-One fixed shotgun metagenomics workflow on TRUBA: from raw paired-end Illumina FASTQ to species profiles,
+One fixed shotgun metagenomics workflow: from raw paired-end Illumina FASTQ to species profiles,
 functional profiles, quality-checked MAGs, their abundance and phylogeny, and antimicrobial resistance genes:
 both in the MAGs and on every assembled contig.
 
