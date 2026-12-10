@@ -24,9 +24,14 @@ process FASTQC {
     // uniform names: <sample>_R1 (raw), <sample>_trimmed_R1, <sample>_clean_R1
     def prefix = stage == 'raw' ? meta.id : "${meta.id}_${stage}"
     """
+    # Java inside the container: plain C locale (TRUBA's Turkish locale is passed in by Singularity),
+    # no display, and temporary files in the task folder rather than the node's /tmp
+    export LC_ALL=C LANG=C
+    export _JAVA_OPTIONS="-Djava.awt.headless=true -Djava.io.tmpdir=\$PWD/tmp"
+    mkdir -p tmp
     ln -s ${reads[0]} ${prefix}_R1.fastq.gz
     ln -s ${reads[1]} ${prefix}_R2.fastq.gz
-    fastqc --quiet --threads 2 ${prefix}_R1.fastq.gz ${prefix}_R2.fastq.gz
+    fastqc --quiet --threads 2 --dir tmp ${prefix}_R1.fastq.gz ${prefix}_R2.fastq.gz
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":

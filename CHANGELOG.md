@@ -10,6 +10,7 @@ Tested on TRUBA: `-profile test,truba,singularity` runs to the end (16 min).
 - Nextflow 26: per-sample output folders (HUMAnN, bowtie2 logs) are set as closures; 26.10.7 refused the old form.
 - CI: lint and the stub run on Nextflow 25.10.4 and 26.10.7.
 - FastQC 0.12.1 (nf-core image) instead of 0.13.0: the 0.13.0 image failed on real data while writing the report icons ("image == null!").
+- FastQC runs Java with the C locale, headless and with its temporary files in the task folder (0.12.1 failed the same way on TRUBA, so the version was not the cause). A FastQC failure is retried once and then skipped: FastQC only feeds MultiQC, so the rest of the run continues.
 - TRUBA debug past 4 h: `truba/run_on_debug.sh` runs Nextflow as a chain of debug jobs (each round submits the next with `--dependency=afterany`, stops Nextflow 10 min before the limit, the next round resumes; the chain ends when the pipeline does).
 - metaSPAdes keeps its working folder in `work/spades_checkpoints/` and continues from SPAdes' last checkpoint after a stopped attempt; on debug up to 6 retries.
 - TRUBA: GTDB-Tk asks for `--mem=170G` per node (runs on debug); no retry after the 4 h limit on debug for other steps.
