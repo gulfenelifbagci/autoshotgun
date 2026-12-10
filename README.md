@@ -7,6 +7,8 @@
 [![run with conda](https://img.shields.io/badge/run%20with-conda-3EB049?logo=anaconda)](https://docs.conda.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+<img width="6160" height="2040" alt="autoshotgun workflow" src="https://github.com/user-attachments/assets/3ca65760-2b92-420a-998f-9eed23f8f46f" />
+
 One fixed shotgun metagenomics workflow: from raw paired-end Illumina FASTQ to species profiles,
 functional profiles, quality-checked MAGs, their abundance and phylogeny, and antimicrobial resistance genes:
 both in the MAGs and on every assembled contig.
