@@ -4,10 +4,12 @@ process FASTQC {
     label 'process_low'
     publishDir path: { "${params.outdir}/qc/fastqc/${stage}" }, mode: params.publish_dir_mode, pattern: '*.html'
 
-    conda 'bioconda::fastqc=0.13.0'
+    // FastQC 0.12.1 (the nf-core image): 0.13.0 in its Seqera image (a very new Java) failed on real data while
+    // writing the report icons ("image == null!", TRUBA, Dec 2026); the analysis itself is the same.
+    conda 'bioconda::fastqc=0.12.1'
     container "${ workflow.containerEngine in ['singularity', 'apptainer']
-        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/81/816bda6dd014e810753f642611232443ddeabb2b47f9681ad43f9044816f00ff/data'
-        : 'community.wave.seqera.io/library/fastqc:0.13.0--b342db7b694c9af4' }"
+        ? 'https://depot.galaxyproject.org/singularity/fastqc:0.12.1--hdfd78af_0'
+        : 'quay.io/biocontainers/fastqc:0.12.1--hdfd78af_0' }"
 
     input:
     tuple val(meta), path(reads, stageAs: 'input/*')
