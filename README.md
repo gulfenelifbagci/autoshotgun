@@ -15,14 +15,14 @@ Every setting has a fixed default that is explained below ("Settings used in eve
 Every run records its tool versions and settings, so it can be repeated.
 
 ```
-reads      join runs (MD5 + R1/R2 count check) ─ FastQC ─ Trimmomatic ─ FastQC ─ host removal (minimap2) ─ FastQC
-read-based MetaPhlAn 4 (species) ─ HUMAnN 3 (gene families, pathways, KEGG Orthology)
-assembly   metaSPAdes per sample ─ metaQUAST ─ contigs ≥ 2 kb
-binning    every sample's reads on every assembly (bowtie2) ─ MetaBAT2 + MaxBin2 + CONCOCT ─ DAS Tool
-MAGs       CheckM2 ─ MIMAG tiers (HQ/MQ) ─ GTDB-Tk ─ dRep (95 % ANI species) ─ CoverM ─ marker-gene tree (IQ-TREE)
-           ─ AMRFinderPlus (+ species point mutations) ─ dbCAN (optional)
-contigs    all contigs: CARD homolog search (ARG in a MAG / unbinned / on a short contig) + geNomad (plasmid / virus)
-report     summary tables ─ software versions ─ MultiQC
+reads       join runs (MD5 + R1/R2 count check) ─ FastQC ─ Trimmomatic ─ FastQC ─ host removal (minimap2) ─ FastQC
+read-based  MetaPhlAn 4 (species) ─ HUMAnN 3 (gene families, pathways, KEGG Orthology)
+assembly    metaSPAdes per sample ─ metaQUAST ─ contigs ≥ 2 kb
+binning     every sample's reads on every assembly (bowtie2) ─ MetaBAT2 + MaxBin2 + CONCOCT ─ DAS Tool
+MAGs        CheckM2 ─ MIMAG tiers (HQ/MQ) ─ GTDB-Tk ─ dRep (95 % ANI species) ─ CoverM ─ marker-gene tree (IQ-TREE)
+            ─ AMRFinderPlus (+ species point mutations) ─ dbCAN (optional)
+contigs     all contigs: CARD homolog search (ARG in a MAG / unbinned / on a short contig) + geNomad (plasmid / virus)
+report      summary tables ─ software versions ─ MultiQC
 ```
 
 ## Quick start
