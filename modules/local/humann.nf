@@ -37,8 +37,8 @@ process HUMANN {
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":
-        humann: \$(humann --version 2>&1 | sed 's/humann v//')
-        diamond: \$(diamond --version 2>&1 | sed 's/diamond version //')
+        humann: \$(humann --version 2>&1 | grep -oE 'v[0-9]+([.][0-9]+)+' | head -1 | sed 's/v//')
+        diamond: \$(diamond --version 2>&1 | grep -oE '[0-9]+([.][0-9]+)+' | head -1)
     END_VERSIONS
     """
 

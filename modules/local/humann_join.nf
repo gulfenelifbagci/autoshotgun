@@ -43,7 +43,7 @@ process HUMANN_JOIN {
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":
-        humann: \$(humann --version 2>&1 | sed 's/humann v//')
+        humann: \$(humann --version 2>&1 | grep -oE 'v[0-9]+([.][0-9]+)+' | head -1 | sed 's/v//')
     END_VERSIONS
     """
 

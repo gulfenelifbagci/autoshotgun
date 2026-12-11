@@ -30,7 +30,8 @@ def parse(path):
         if current is not None and ":" in line:
             k, v = line.strip().split(":", 1)
             v = " ".join(v.split()).strip('"')
-            if k.strip() and k.strip() not in out[current]:
+            # a tool name is one word (warnings printed by a version command are not)
+            if re.fullmatch(r"[A-Za-z0-9_.+-]+", k.strip()) and k.strip() not in out[current]:
                 out[current][k.strip()] = v or "unknown"
     return out
 
