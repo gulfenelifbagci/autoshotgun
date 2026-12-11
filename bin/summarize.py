@@ -127,6 +127,8 @@ def main():
             amr_hits.append((mag, r))
 
     plasmid, virus = set(), set()   # (sample, contig)
+    # geNomad ran only if its tables exist (no database = step skipped): then the columns say NA, not 0
+    has_genomad = bool(files(d, "*_plasmid_summary.tsv") or files(d, "*_virus_summary.tsv"))
     for f in files(d, "*_plasmid_summary.tsv"):
         s = sample_of(f, "_plasmid_summary.tsv")
         plasmid.update((s, r["seq_name"].split("|")[0]) for r in tsv(f))
@@ -182,7 +184,7 @@ def main():
                    t.get("Genus", "NA"), species(m), ("yes" if t and not t["Species"] else ("no" if t else "NA")),
                    t.get("Closest_ANI", "NA"), c or "NA", ("yes" if c and rep_of_cluster.get(c) == m else ("no" if c else "NA")),
                    len(am["AMR"]), ",".join(sorted(am["AMR"])) or "-", ",".join(am["classes"]) or "-",
-                   am["STRESS"], am["VIRULENCE"], mge[m][0], mge[m][1]]
+                   am["STRESS"], am["VIRULENCE"], *(mge[m] if has_genomad else ["NA", "NA"])]
             if has_dbcan:
                 row += [cazy[m]["total"]] + [cazy[m][x] for x in CAZY]
             rows.append(row)
@@ -252,7 +254,7 @@ def main():
                 else:
                     loc = "short_contig"
                 covpct = 100 * float(alen) / float(slen) if float(slen) > 0 else 0
-                mobile = "plasmid" if (s, contig) in plasmid else ("virus" if (s, contig) in virus else "-")
+                mobile = ("plasmid" if (s, contig) in plasmid else ("virus" if (s, contig) in virus else "-")) if has_genomad else "NA"
                 whole = covpct >= a.whole_gene
                 loc_count[s][loc] += 1
                 if whole:
