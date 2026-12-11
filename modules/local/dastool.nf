@@ -36,7 +36,7 @@ process DASTOOL {
             --score_threshold ${params.dastool_score} --write_bins -t ${task.cpus} > ${meta.id}_dastool.log 2>&1
         status=\$?
         set -e
-        n=\$(ls das/${meta.id}_DASTool_bins/*.fa 2>/dev/null | wc -l)
+        n=\$( (ls das/${meta.id}_DASTool_bins/*.fa 2>/dev/null || true) | wc -l)   # '|| true': with pipefail, no bins would stop the script here
         if [ \$n -eq 0 ]; then
             if grep -qi "no bins with bin-score" ${meta.id}_dastool.log das/*.log 2>/dev/null; then
                 echo "No bin reached score ${params.dastool_score} for ${meta.id}: 0 bins (a result, not an error)"
@@ -55,7 +55,7 @@ process DASTOOL {
     else
         printf 'sample\\tbin\\n' > ${meta.id}_dastool_summary.tsv
     fi
-    echo "DAS Tool bins: \$(ls bins/*.fa 2>/dev/null | wc -l)"
+    echo "DAS Tool bins: \$( (ls bins/*.fa 2>/dev/null || true) | wc -l)"
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":

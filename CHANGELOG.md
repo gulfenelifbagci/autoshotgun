@@ -14,6 +14,7 @@ Tested on TRUBA: `-profile test,truba,singularity` runs to the end (16 min).
 - TRUBA debug past 4 h: `truba/run_on_debug.sh` runs Nextflow as a chain of debug jobs (each round submits the next with `--dependency=afterany`, stops Nextflow 10 min before the limit, the next round resumes; the chain ends when the pipeline does).
 - metaSPAdes keeps its working folder in `work/spades_checkpoints/` and continues from SPAdes' last checkpoint after a stopped attempt; on debug up to 6 retries.
 - Every step is retried once after any error, not only after memory/time signals (on TRUBA Singularity itself sometimes crashes at start-up, exit 2). A step that fails twice stops the run as before.
+- DAS Tool: a sample where no bin reaches the score threshold now gets 0 bins and the run continues. The bin count (`ls | wc -l`) failed under `pipefail` when there were no bins, so the script stopped before that check (S36, PRJEB19090).
 - TRUBA: GTDB-Tk asks for `--mem=170G` per node (runs on debug); no retry after the 4 h limit on debug for other steps.
 - docs/truba.md: Java module, Nextflow install and version, `screen` vs. a SLURM job for Nextflow, lock errors, queues.
 
