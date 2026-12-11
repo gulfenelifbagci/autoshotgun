@@ -54,6 +54,12 @@ nextflow run main.nf -profile test_stub -stub
 nextflow run main.nf -profile test,truba,singularity --truba_queue debug
 ```
 
+**Your own data.** Make a samplesheet ([assets/samplesheet_example.csv](../assets/samplesheet_example.csv); runs of one person share the same `sample` name) and a parameter file from [assets/params_example.yaml](../assets/params_example.yaml) (your paths instead of `YOUR_USER`). Keep both outside git (`git pull` never touches them), and keep a copy elsewhere. Then:
+
+```bash
+nextflow run main.nf -profile truba,singularity -params-file my_params.yaml -w /arf/scratch/$USER/autoshotgun_work -resume
+```
+
 ## 2. Keeping a run alive when the SSH session ends
 
 There are two kinds of process in a run:

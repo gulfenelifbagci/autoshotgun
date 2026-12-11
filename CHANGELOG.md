@@ -17,6 +17,7 @@ Tested on TRUBA: `-profile test,truba,singularity` runs to the end (16 min).
 - Summary: without geNomad (no `--genomad_db`), `Plasmid_contigs`, `Viral_contigs` and `Mobile_element` say NA (not analysed) instead of 0 / `-`.
 - Software versions for MultiQC: extra lines from a tool that prints its version over several lines are skipped, and names are quoted. One such line was read as a step name with a leading space, and MultiQC could not read the YAML ("expected <block end>"). Values are written as JSON strings, so a backslash in a version text no longer breaks it ("unknown escape character"). HUMAnN and DIAMOND versions are taken as the version number only (HUMAnN printed Python warnings, which ended up in the version list).
 - GTDB-Tk classify: temporary folder given as a short link (`/tmp/gtdbtk_*` pointing into the task folder). The full task-folder path made Python's socket path longer than Linux allows ("AF_UNIX path too long").
+- `assets/params_example.yaml`: a parameter file with every database, linked from the README and docs/truba.md.
 - DAS Tool: a sample where no bin reaches the score threshold now gets 0 bins and the run continues. The bin count (`ls | wc -l`) failed under `pipefail` when there were no bins, so the script stopped before that check (S36, PRJEB19090).
 - TRUBA: GTDB-Tk asks for `--mem=170G` per node (runs on debug); no retry after the 4 h limit on debug for other steps.
 - docs/truba.md: Java module, Nextflow install and version, `screen` vs. a SLURM job for Nextflow, lock errors, queues.

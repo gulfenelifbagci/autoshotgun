@@ -65,6 +65,8 @@ Example: [assets/samplesheet_example.csv](assets/samplesheet_example.csv).
 
 ## Parameters
 
+Parameters can be given on the command line or collected in a YAML file passed with `-params-file`. Example with every database: [assets/params_example.yaml](assets/params_example.yaml).
+
 | parameter | default | |
 |---|---|---|
 | `--input` | – | samplesheet, or a folder of FASTQ files (writes a samplesheet draft) |

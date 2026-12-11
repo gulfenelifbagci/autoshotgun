@@ -1,0 +1,40 @@
+# Example parameter file for autoshotgun: copy it, change the paths, then run
+#   nextflow run main.nf -profile truba,singularity -params-file my_params.yaml -resume
+# Replace YOUR_USER with your TRUBA user name (or use your own paths on another machine).
+# A database that is left out (or commented out) skips its step; the skipped steps are listed at the start of the run.
+# How to download each database: docs/databases.md
+
+# ---- input and output ----
+input:  /arf/scratch/YOUR_USER/project/samplesheet.csv     # see assets/samplesheet_example.csv
+outdir: /arf/scratch/YOUR_USER/project/autoshotgun_results
+
+# ---- TRUBA queue (-profile truba): debug (4 h limit, starts at once) or hamsi (long, may wait) ----
+truba_queue: debug
+
+# ---- host removal (human): a FASTA (.fa/.fa.gz) or a minimap2 index (.mmi) ----
+host_fasta: /arf/scratch/YOUR_USER/db/host_reference/human_GRCh38.mmi
+
+# ---- read-based: MetaPhlAn 4 and HUMAnN 3.9 ----
+metaphlan_db:         /arf/scratch/YOUR_USER/db/metaphlan
+humann_nucleotide_db: /arf/scratch/YOUR_USER/db/humann/chocophlan
+humann_protein_db:    /arf/scratch/YOUR_USER/db/humann/uniref
+humann_utility_db:    /arf/scratch/YOUR_USER/db/humann/utility_mapping
+
+# ---- MAG quality and taxonomy ----
+checkm2_db: /arf/scratch/YOUR_USER/db/checkm2/CheckM2_database/uniref100.KO.1.dmnd
+gtdbtk_db:  /arf/scratch/YOUR_USER/db/gtdbtk                 # unpacked release (folder containing taxonomy/)
+
+# ---- antibiotic resistance ----
+amrfinder_db: /arf/scratch/YOUR_USER/db/amrfinderplus/latest
+card_db:      /arf/scratch/YOUR_USER/db/card
+
+# ---- plasmids and viruses (geNomad) ----
+genomad_db: /arf/scratch/YOUR_USER/db/genomad_db
+
+# ---- CAZymes (dbCAN): needs both lines ----
+dbcan_db:  /arf/scratch/YOUR_USER/db/dbcan
+run_dbcan: true
+
+# ---- optional: any setting from nextflow.config can be changed here, e.g. ----
+# trim_minlen: 50
+# min_contig_len: 1500
