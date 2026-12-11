@@ -5,6 +5,7 @@
 """
 import argparse
 import glob
+import json
 import os
 import re
 
@@ -35,7 +36,9 @@ def parse(path):
 
 
 def q(v):
-    return '"' + str(v).replace('"', "'") + '"'
+    # JSON string = valid YAML double-quoted string: backslashes, quotes and control characters are escaped
+    # (a version text with "\\*" in it stopped MultiQC: "found unknown escape character", TRUBA, Dec 2026)
+    return json.dumps(str(v), ensure_ascii=False)
 
 
 def main():
