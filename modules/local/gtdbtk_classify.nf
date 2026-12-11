@@ -20,9 +20,15 @@ process GTDBTK_CLASSIFY {
     """
     # the data folder is the one that contains metadata/ (works for any unpacked release folder name)
     export GTDBTK_DATA_PATH="\$(find -L ${db} -maxdepth 3 -name metadata -type d -exec dirname {} \\; | head -1)"
+    # Temporary files stay in the task folder (large; a node's /tmp is small), but GTDB-Tk is given a short
+    # link to it: Python puts a socket file in that folder, and Linux allows such a path only 108 characters.
+    # The task folder path is longer than that ("OSError: AF_UNIX path too long", TRUBA, Dec 2026).
     mkdir -p tmp
+    short_tmp=/tmp/gtdbtk_\$\$_\$RANDOM
+    ln -s "\$PWD/tmp" \$short_tmp
+    trap 'rm -f '\$short_tmp EXIT
     gtdbtk classify_wf --genome_dir mags -x fa --out_dir out --cpus ${task.cpus} \\
-        --pplacer_cpus ${params.gtdbtk_pplacer_cpus} --tmpdir tmp
+        --pplacer_cpus ${params.gtdbtk_pplacer_cpus} --tmpdir \$short_tmp
     # summary files are in out/ or out/classify/ depending on the version
     find out -name 'gtdbtk.*.summary.tsv' -exec cp {} . \\;
     cp out/gtdbtk.log gtdbtk.log
