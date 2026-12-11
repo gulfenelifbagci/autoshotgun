@@ -6,20 +6,31 @@
 import argparse
 import glob
 import os
+import re
+
+# a step header as the modules write it: "PROCESS": or "WORKFLOW:PROCESS":
+HEADER = re.compile(r'^"?([A-Za-z0-9_]+(?::[A-Za-z0-9_]+)*)"?:\s*$')
 
 
 def parse(path):
-    """versions.yml as written by the modules: '"PROCESS":' then indented 'tool: version' lines."""
+    """versions.yml as written by the modules: '"PROCESS":' then indented 'tool: version' lines.
+    A tool that prints its version over several lines leaves unindented extra lines: they are skipped,
+    not read as new steps (that broke MultiQC's YAML reader on TRUBA, Dec 2026)."""
     out, current = {}, None
     for line in open(path):
         if not line.strip():
             continue
         if not line.startswith((" ", "\t")):
-            current = line.strip().rstrip(":").strip('"').split(":")[-1]   # WORKFLOW:FASTQC -> FASTQC
-            out.setdefault(current, {})
-        elif current is not None and ":" in line:
+            m = HEADER.match(line.strip())
+            if m:
+                current = m.group(1).split(":")[-1]   # WORKFLOW:FASTQC -> FASTQC
+                out.setdefault(current, {})
+            continue
+        if current is not None and ":" in line:
             k, v = line.strip().split(":", 1)
-            out[current][k.strip()] = v.strip().strip('"') or "unknown"
+            v = " ".join(v.split()).strip('"')
+            if k.strip() and k.strip() not in out[current]:
+                out[current][k.strip()] = v or "unknown"
     return out
 
 
@@ -44,9 +55,9 @@ def main():
     if a.profile:
         lines.append(f"  profile: {q(a.profile)}")
     for proc in sorted(steps):
-        lines.append(f"{proc}:")
+        lines.append(f"{q(proc)}:")
         for tool in sorted(steps[proc]):
-            lines.append(f"  {tool}: {q(steps[proc][tool])}")
+            lines.append(f"  {q(tool)}: {q(steps[proc][tool])}")
     text = "\n".join(lines) + "\n"
     open("software_versions.yml", "w").write(text)
     open("software_versions_mqc_versions.yml", "w").write(text)

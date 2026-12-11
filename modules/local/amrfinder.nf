@@ -49,7 +49,7 @@ process AMRFINDER {
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":
-        amrfinderplus: \$(amrfinder --version)
+        amrfinderplus: \$(amrfinder --version 2>/dev/null | tail -1)
         amrfinderplus_database: \$(amrfinder --database ${db} --database_version 2>&1 | grep -i 'database version' | sed 's/.*: //')
     END_VERSIONS
     """
