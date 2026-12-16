@@ -57,7 +57,7 @@ Every module has a pinned container (Docker and Singularity/Apptainer) and a pin
 | `fastq_1`, `fastq_2` | yes | R1 / R2 (`.fastq`, `.fq`, optionally `.gz`); absolute, or relative to the samplesheet |
 | `run` | no | run name; **rows with the same `sample` are runs of that sample and are joined** before analysis |
 | `md5_1`, `md5_2` | no | MD5 sums (e.g. from ENA); checked before anything else |
-| any other | no | kept, not used |
+| any other | no | **your own metadata** (e.g. `group`, `sex`, `age`): one value per sample (runs of a sample may leave it empty after the first), added next to `Sample` in the summary tables and the MultiQC sample table |
 
 The samplesheet may use comma, semicolon or tab as separator. Files saved from Excel also work: the byte-order mark (BOM), quoted values and blank lines are handled.
 Each sample is checked for matching R1/R2 read counts after its runs are joined.

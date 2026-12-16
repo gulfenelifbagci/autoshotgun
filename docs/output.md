@@ -2,6 +2,8 @@
 
 ## summary/
 
+Extra samplesheet columns (e.g. `group`, `sex`, `age`) appear right after `Sample` in every table below that has a `Sample` column, so the tables can be filtered or grouped by them directly.
+
 | file | one row per | columns |
 |---|---|---|
 | `sample_summary.tsv` | sample | runs joined, read pairs (raw, after trimming, after host removal), % host, contigs, contigs ≥ 2 kb, DAS Tool bins, HQ and MQ MAGs |

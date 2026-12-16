@@ -158,6 +158,32 @@ def readSamplesheet(path) {
     return samples
 }
 
+// Extra samplesheet columns (e.g. group, sex, age): one value per sample, added to the summary tables next to Sample.
+// Read separately from readSamplesheet, so the sample channels (and -resume) do not change when columns are added.
+def sampleMetadata(path) {
+    def sheet = file(path, checkIfExists: true)
+    def rows  = sheet.splitCsv(header: true, strip: true, sep: detectSeparator(sheet), quote: '"')
+        .collect { r -> r.collectEntries { k, v -> [(k.replace('﻿', '').trim()): v?.trim()] } }
+        .findAll { r -> r.values().any { v -> v } }
+    def known = ['sample', 'run', 'fastq_1', 'fastq_2', 'md5_1', 'md5_2']
+    def cols  = rows ? rows[0].keySet().findAll { k -> k && !known.contains(k) }.collect { k -> k.toString() } : []
+    if (!cols) return null
+    def bySample = [:]
+    rows.eachWithIndex { row, i ->
+        def m = bySample.get(row.sample, [:])
+        cols.each { c ->
+            def v = (row[c] ?: '').replaceAll(/[\t\r\n]+/, ' ')
+            if (v && m[c] && m[c] != v)
+                error "Line ${i + 2}: sample ${row.sample} has '${m[c]}' and '${v}' in column '${c}'. Runs of one sample need the same value (or leave it empty in the other runs)."
+            if (v || !m.containsKey(c)) m[c] = v
+        }
+    }
+    def lines = [(['Sample'] + cols.collect { c -> c.replaceAll(/[\s'"]+/, '_') }).join('\t')]
+    bySample.each { s, m -> lines << ([s] + cols.collect { c -> m[c] ?: 'NA' }).join('\t') }
+    log.info "Samplesheet metadata columns (added to the summary tables): ${cols.join(', ')}"
+    return lines.join('\n') + '\n'
+}
+
 // Sample name from a file-name prefix: Illumina suffix removed, accents and Turkish letters to ASCII
 def cleanSampleName(p) {
     def n = p.replaceAll(/_S\d+(_L\d{3})?$/, '')
@@ -245,6 +271,8 @@ workflow {
         def ch_versions = channel.empty()
         def ch_mqc = channel.empty()
         def ch_summary = channel.empty()
+        def metadata = sampleMetadata(params.input)
+        if (metadata) ch_summary = ch_summary.mix(channel.of(metadata).collectFile(name: 'sample_metadata.tsv'))
 
         // ---------------------------------------------------------------- reads
         PREPARE_READS(channel.fromList(samples))

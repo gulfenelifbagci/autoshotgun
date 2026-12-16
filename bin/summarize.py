@@ -12,6 +12,7 @@ Inputs (all in one folder, recognised by name):
   *_card.tsv, aro_index.tsv               DIAMOND hits vs CARD per sample, CARD annotation
   *_plasmid_summary.tsv, *_virus_summary.tsv   geNomad per sample
   dbcan_overview.tsv                      dbCAN
+  sample_metadata.tsv                     extra samplesheet columns (group, sex, ...): added after Sample in every table
 
 Outputs:
   sample_summary.tsv        reads, host %, contigs, bins and MAGs per sample
@@ -47,7 +48,20 @@ def sample_of(path, suffix):
     return os.path.basename(path)[: -len(suffix)]
 
 
+META_COLS, META = [], {}   # extra samplesheet columns and their values per sample (sample_metadata.tsv)
+
+
+def with_metadata(header, rows):
+    """Insert the samplesheet metadata columns right after the Sample column (tables without one: unchanged)."""
+    if not META_COLS or "Sample" not in header:
+        return header, rows
+    i = header.index("Sample") + 1
+    return (header[:i] + META_COLS + header[i:],
+            [list(r[:i]) + [META.get(r[i - 1], {}).get(c, "NA") for c in META_COLS] + list(r[i:]) for r in rows])
+
+
 def write(path, header, rows):
+    header, rows = with_metadata(header, rows)
     with open(path, "w") as f:
         f.write("\t".join(header) + "\n")
         for r in rows:
@@ -83,6 +97,16 @@ def main():
     a = p.parse_args()
     d, o = a.inputs, a.outdir
     out = lambda name: os.path.join(o, name)
+
+    md = os.path.join(d, "sample_metadata.tsv")
+    if os.path.exists(md):
+        with open(md, newline="") as f:
+            r = csv.reader(f, delimiter="\t")
+            META_COLS.extend(next(r)[1:])
+            for row in r:
+                if row:
+                    META[row[0]] = dict(zip(META_COLS, row[1:]))
+        print(f"sample_metadata.tsv: {len(META)} samples, columns {', '.join(META_COLS)}")
 
     # ---------------------------------------------------------------- MAGs
     quality = {}
@@ -304,10 +328,12 @@ def main():
         cols = [c for c in cols if any(c in v for v in per.values())]
         rows = [[s] + [per[s].get(c, 0 if c.endswith("MAGs") else "NA") for c in cols] for s in sorted(per)]
         write(out("sample_summary.tsv"), ["Sample"] + cols, rows)
+        header, rows = with_metadata(["Sample"] + cols, rows)
         with open(out("sample_summary_mqc.tsv"), "w") as f:
             f.write(mqc_header("sample_summary", "Per-sample summary",
-                               "Read pairs after joining runs, after trimming and after host removal; contigs; DAS Tool bins; MAGs."))
-            f.write("\t".join(["Sample"] + cols) + "\n")
+                               "Read pairs after joining runs, after trimming and after host removal; contigs; DAS Tool bins; MAGs."
+                               + (" Samplesheet columns: " + ", ".join(META_COLS) + "." if META_COLS else "")))
+            f.write("\t".join(header) + "\n")
             for r in rows:
                 f.write("\t".join(map(str, r)) + "\n")
 
