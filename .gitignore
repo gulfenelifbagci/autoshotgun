@@ -4,6 +4,10 @@ work/
 results*/
 res_*/
 null/
+trace*.tsv
+timeline*.html
+report*.html
+dag*.html
 samplesheet_draft.csv
 __pycache__/
 *.pyc

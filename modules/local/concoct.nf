@@ -13,7 +13,7 @@ process CONCOCT {
 
     output:
     tuple val(meta), path("${meta.id}_concoct.tsv"), emit: contig2bin
-    path "${meta.id}_concoct.log"                  , emit: log
+    path "${meta.id}_concoct.log"
     path 'versions.yml'                            , emit: versions
 
     script:

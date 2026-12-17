@@ -13,7 +13,7 @@ process SOFTWARE_VERSIONS {
     val workflow_info   // [pipeline version, Nextflow version, profile]
 
     output:
-    path 'software_versions.yml'            , emit: yml
+    path 'software_versions.yml'
     path 'software_versions_mqc_versions.yml', emit: mqc
 
     script:
@@ -21,12 +21,4 @@ process SOFTWARE_VERSIONS {
     software_versions.py --dir versions --pipeline-version '${workflow_info[0]}' \\
         --nextflow-version '${workflow_info[1]}' --profile '${workflow_info[2]}'
     """
-
-    stub:
-    // the real (Python-only) script also runs in stub mode, so CI checks the tables
-    """
-    software_versions.py --dir versions --pipeline-version '${workflow_info[0]}' \\
-        --nextflow-version '${workflow_info[1]}' --profile '${workflow_info[2]}'
-    """
-
 }

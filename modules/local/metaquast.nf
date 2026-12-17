@@ -12,7 +12,7 @@ process METAQUAST {
     tuple val(ids), path(contigs, stageAs: 'contigs/*')
 
     output:
-    path 'metaquast'          , emit: dir
+    path 'metaquast'
     path 'metaquast/report.tsv', emit: report
     path 'versions.yml'       , emit: versions
 

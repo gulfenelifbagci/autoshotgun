@@ -16,7 +16,7 @@ process DASTOOL {
     output:
     tuple val(meta), path('bins/*.fa'), emit: bins, optional: true
     path "${meta.id}_dastool_summary.tsv", emit: summary
-    path "${meta.id}_dastool.log"        , emit: log
+    path "${meta.id}_dastool.log"
     path 'versions.yml'                  , emit: versions
 
     script:

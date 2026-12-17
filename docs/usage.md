@@ -1,0 +1,131 @@
+# Usage
+
+- [Before the first run](#before-the-first-run)
+- [Samplesheet](#samplesheet)
+- [Running the pipeline](#running-the-pipeline)
+- [Parameters](#parameters)
+- [Profiles](#profiles)
+- [Resuming and repeating a run](#resuming-and-repeating-a-run)
+
+## Before the first run
+
+1. **Nextflow ≥ 25.04** (needs Java 17 or newer). Tested with 25.10.4 and 26.10.7.
+2. **A software profile:** Docker, Singularity/Apptainer (on clusters) or conda. Every module has a pinned container and a pinned conda environment.
+3. **The test run:** `nextflow run main.nf -profile test,docker` (or `test,singularity`). It runs the real tools on a small mock community (3 genomes and a host, 3 samples; no large databases), and took 16 minutes on TRUBA. If it finishes, the pipeline works on your machine.
+4. **Databases:** download the ones for the steps you need: [databases.md](databases.md). A step whose database is not given is skipped.
+
+## Samplesheet
+
+A CSV file with one row per sequencing run:
+
+```csv
+sample,run,fastq_1,fastq_2,md5_1,md5_2,group
+P01,run1,raw/P01_run1_R1.fastq.gz,raw/P01_run1_R2.fastq.gz,<md5 of R1>,<md5 of R2>,control
+P01,run2,raw/P01_run2_R1.fastq.gz,raw/P01_run2_R2.fastq.gz,<md5 of R1>,<md5 of R2>,control
+P02,run1,raw/P02_run1_R1.fastq.gz,raw/P02_run1_R2.fastq.gz,,,case
+```
+
+| column | required | meaning |
+|---|---|---|
+| `sample` | yes | letters, digits, `.` `_` `-`, starting with a letter; no `__` (it separates sample and bin in MAG names) |
+| `fastq_1`, `fastq_2` | yes | R1 / R2 (`.fastq`, `.fq`, optionally `.gz`); absolute, or relative to the samplesheet |
+| `run` | no | run name. **Rows with the same `sample` are runs of that sample and are joined** before analysis |
+| `md5_1`, `md5_2` | no | MD5 sums (e.g. ENA's `fastq_md5`); checked before anything else |
+| any other | no | **your own metadata** (e.g. `group`, `sex`, `age`): one value per sample (later runs of a sample may leave it empty). Added next to `Sample` in the summary tables and the MultiQC sample table |
+
+- Separators: comma, semicolon or tab. Files saved from Excel also work (byte-order mark, quoted values and blank lines are handled).
+- After its runs are joined, each sample is checked for matching R1/R2 read counts.
+- Example: [assets/samplesheet_example.csv](../assets/samplesheet_example.csv).
+
+**MD5 sums from ENA.** Add them whenever you can: a truncated download otherwise goes unnoticed until a later step fails (see [troubleshooting](troubleshooting.md#a-sample-fails-early-or-fastqc_raw-is-ignored)). The ENA file report gives them:
+`https://www.ebi.ac.uk/ena/portal/api/filereport?accession=PRJEB19090&result=read_run&fields=run_accession,fastq_ftp,fastq_md5`.
+
+### A samplesheet from a folder
+
+```bash
+nextflow run main.nf --input /path/to/fastq/
+```
+
+pairs R1/R2 files by name (`S1_R1.fastq.gz` / `S1_R2.fastq.gz`, `ERR123_1.fastq.gz` / `ERR123_2.fastq.gz`, Illumina `_S1_L001_R1_001` names), writes `samplesheet.csv` in the current folder and stops. The Illumina `_S1_L001` suffix is removed from the sample name, and Turkish letters and accents become plain letters.
+**Check the `sample` column before running.** Every file pair gets its own sample name, so two lanes or runs of one library come out as e.g. `X` and `X_2`. Give runs of the same person or specimen the same sample name; they are then joined before analysis.
+
+## Running the pipeline
+
+```bash
+nextflow run main.nf -profile singularity -params-file my_params.yaml -resume
+```
+
+Collect the input, output and database paths in a YAML file ([assets/params_example.yaml](../assets/params_example.yaml)) rather than on the command line. The file documents the run and can be reused.
+
+At the start, the log lists:
+- the samples and which ones were joined from several runs,
+- the extra samplesheet columns carried into the summary tables,
+- **the steps skipped in this run** and why (a missing database or a switch). Check this list before leaving a long run alone.
+
+Nextflow writes its working files to `work/` and the results to `--outdir`. Keep `work/` until you have checked the results; `-resume` needs it.
+
+## Parameters
+
+### Input and output
+
+| parameter | default | |
+|---|---|---|
+| `--input` | – | samplesheet, or a folder of FASTQ files (writes a samplesheet draft) |
+| `--outdir` | `results` | output folder |
+
+### Databases
+
+A missing database skips its step. Download commands: [databases.md](databases.md).
+
+| parameter | step |
+|---|---|
+| `--host_fasta` | host removal (FASTA, may be `.gz`, or a minimap2 `.mmi` index) |
+| `--metaphlan_db` | MetaPhlAn species profile (and HUMAnN, which reuses it) |
+| `--humann_nucleotide_db`, `--humann_protein_db` | HUMAnN (both needed) |
+| `--humann_utility_db` | KEGG Orthology tables from HUMAnN |
+| `--checkm2_db` | CheckM2, and every MAG step after binning |
+| `--gtdbtk_db` | GTDB-Tk taxonomy and the marker-gene tree |
+| `--amrfinder_db` | AMRFinderPlus on the MAGs |
+| `--card_db` | CARD search on all contigs |
+| `--genomad_db` | plasmid and virus contigs |
+| `--dbcan_db` | CAZymes (with `--run_dbcan`) |
+
+### Switches
+
+| parameter | default | |
+|---|---|---|
+| `--skip_host_removal` | `false` | reads are not from a host, or host reads were already removed |
+| `--skip_assembly` | `false` | read-based analysis only |
+| `--binning_coverage` | `multi` | `multi`: every sample's reads on every assembly; `single`: each sample's own reads only |
+| `--run_dbcan` | `false` | CAZymes of the MAGs (needs `--dbcan_db`) |
+| `--adapters` | `NexteraPE-PE.fa` | a Trimmomatic adapter file name, or a path to your own FASTA |
+
+### Resources
+
+| parameter | default | |
+|---|---|---|
+| `--max_cpus`, `--max_memory` | the machine running Nextflow | upper limit for one task; a larger request is reduced to the limit |
+| `--max_time` | `72.h` | upper time limit for one task |
+| `--truba_queue` | `debug` | TRUBA queue, with `-profile truba` |
+
+### Fixed analysis settings
+
+Trimming, contig length, binning, MAG tiers, dereplication, abundance and ARG thresholds are parameters too (`nextflow.config`, section "fixed defaults"). Each value and the reason for it is in [methods.md](methods.md#settings-used-in-every-run). Changing one means your results are no longer comparable with other autoshotgun runs; record it in your methods if you do.
+
+## Profiles
+
+Combine one software profile with, optionally, a cluster or test profile: `-profile truba,singularity`.
+
+| profile | |
+|---|---|
+| `docker`, `singularity`, `apptainer`, `conda` | how the tools are run |
+| `truba` | SLURM on TRUBA (cores, memory per CPU, queue limits): [truba.md](truba.md) |
+| `test` | small real dataset with real tools (no large databases) |
+| `test_stub` | every step wired, no tools or databases; use with `-stub` |
+
+## Resuming and repeating a run
+
+- **`-resume`** continues a stopped or failed run from the last finished step. Run the same command again with `-resume` added.
+- **Adding metadata columns** to the samplesheet does not invalidate `-resume`: only the summary tables are made again.
+- **What makes a run repeatable:** `pipeline_info/software_versions.yml` (every tool version and database release), your parameter file, and the Nextflow version (set `NXF_VER`, e.g. `export NXF_VER=26.10.7`).
+- **Nextflow reports:** `pipeline_info/` also holds the execution report, timeline, trace and DAG of the run.

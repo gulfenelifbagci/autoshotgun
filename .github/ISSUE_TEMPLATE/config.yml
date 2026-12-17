@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting guide
+    url: https://github.com/gulfenelifbagci/autoshotgun/blob/main/docs/troubleshooting.md
+    about: Common errors and what to do, before opening an issue

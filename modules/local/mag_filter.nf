@@ -30,18 +30,4 @@ process MAG_FILTER {
         python: \$(python3 --version | sed 's/Python //')
     END_VERSIONS
     """
-
-    stub:
-    // the real (Python-only) script also runs in stub mode, so CI checks the tables
-    """
-    mag_filter.py --report ${report} --bins bins --outdir . \\
-        --hq-completeness ${params.hq_completeness} --hq-contamination ${params.hq_contamination} \\
-        --mq-completeness ${params.mq_completeness} --mq-contamination ${params.mq_contamination}
-
-    cat <<END_VERSIONS > versions.yml
-    "${task.process}":
-        python: \$(python3 --version | sed 's/Python //')
-    END_VERSIONS
-    """
-
 }

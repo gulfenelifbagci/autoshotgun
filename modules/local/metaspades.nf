@@ -17,8 +17,8 @@ process METASPADES {
 
     output:
     tuple val(meta), path("${meta.id}_contigs.fa"), emit: contigs
-    path "${meta.id}_contigs.fa.gz"               , emit: contigs_gz
-    path "${meta.id}_spades.log"                  , emit: log
+    path "${meta.id}_contigs.fa.gz"
+    path "${meta.id}_spades.log"
     path 'versions.yml'                           , emit: versions
 
     script:

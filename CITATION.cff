@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use autoshotgun, please cite it as below, together with the tools it runs (see README)."
+message: "If you use autoshotgun, please cite it as below, together with the tools it runs (see CITATIONS.md)."
 title: "autoshotgun: a fixed shotgun metagenomics workflow from reads to MAGs and resistance genes"
 version: 0.1.0
 date-released: 2026-12-09
