@@ -11,8 +11,8 @@ process METAPHLAN_MERGE {
     path profiles
 
     output:
-    path 'merged_abundance_table.txt', emit: table
-    path 'merged_species_table.txt'  , emit: species
+    path 'merged_abundance_table.txt'
+    path 'merged_species_table.txt'
     path 'versions.yml'              , emit: versions
 
     script:

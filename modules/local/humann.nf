@@ -17,7 +17,7 @@ process HUMANN {
 
     output:
     tuple val(meta), path("${meta.id}_{genefamilies,pathabundance,pathcoverage}.tsv"), emit: tables
-    path "${meta.id}_humann.log"                                                      , emit: log
+    path "${meta.id}_humann.log"
     path 'versions.yml'                                                              , emit: versions
 
     script:

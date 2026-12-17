@@ -13,8 +13,8 @@ process HUMANN_JOIN {
     path utility_db   // assets/NO_FILE = no KEGG Orthology tables
 
     output:
-    path '*.tsv'       , emit: tables
-    path 'split/*.tsv' , emit: split
+    path '*.tsv'
+    path 'split/*.tsv'
     path 'versions.yml', emit: versions
 
     script:

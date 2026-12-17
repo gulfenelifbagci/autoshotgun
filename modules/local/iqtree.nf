@@ -12,9 +12,9 @@ process IQTREE {
     path msa
 
     output:
-    path 'mags_bac120.treefile', emit: tree, optional: true
-    path 'mags_bac120.{iqtree,log}', emit: log, optional: true
-    path 'tree_note.txt'       , emit: note
+    path 'mags_bac120.treefile', optional: true
+    path 'mags_bac120.{iqtree,log}', optional: true
+    path 'tree_note.txt'
     path 'versions.yml'        , emit: versions
 
     script:

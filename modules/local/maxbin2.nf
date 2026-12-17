@@ -13,7 +13,7 @@ process MAXBIN2 {
 
     output:
     tuple val(meta), path("${meta.id}_maxbin2.tsv"), emit: contig2bin
-    path "${meta.id}_maxbin2.log"                  , emit: log
+    path "${meta.id}_maxbin2.log"
     path 'versions.yml'                            , emit: versions
 
     script:

@@ -12,7 +12,7 @@ process SUMMARY {
     path inputs, stageAs: 'inputs/*'
 
     output:
-    path '*.tsv'        , emit: tables, optional: true
+    path '*.tsv', optional: true
     path '*_mqc.tsv'    , emit: mqc   , optional: true
     path 'versions.yml' , emit: versions
 
@@ -26,17 +26,4 @@ process SUMMARY {
         python: \$(python3 --version | sed 's/Python //')
     END_VERSIONS
     """
-
-    stub:
-    // the real (Python-only) script also runs in stub mode, so CI checks the tables
-    """
-    summarize.py --inputs inputs --outdir . \\
-        --min-contig-len ${params.min_contig_len} --whole-gene ${params.card_whole_gene}
-
-    cat <<END_VERSIONS > versions.yml
-    "${task.process}":
-        python: \$(python3 --version | sed 's/Python //')
-    END_VERSIONS
-    """
-
 }

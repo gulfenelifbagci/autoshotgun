@@ -15,7 +15,7 @@ These are the "why this value" decisions. Each one is a parameter, but changing 
 | MetaPhlAn | 4.1.1, `mpa_vJun23_CHOCOPhlAnSGB_202403` | This is the database the HUMAnN 3.9 ChocoPhlAn files are built from. Mixing database versions breaks HUMAnN's taxonomic step. |
 | HUMAnN | 3.9, reuses the MetaPhlAn profile; outputs in CPM and relative abundance | MetaPhlAn is not run twice. CPM does not depend on sequencing depth, so it suits statistics. |
 | assembly | metaSPAdes per sample, `--phred-offset 33` | Highest contiguity for single-sample metagenomes. One assembly per sample keeps strain variation apart; co-assembly merges strains into fragmented consensus. |
-| contigs | ≥ 2,000 bp for binning | Below ~2 kb the tetranucleotide frequency is too noisy for binning (MetaBAT2's own recommended minimum is 1,500 bp). |
+| contigs | ≥ 2,000 bp for binning | Below ~2 kb the tetranucleotide frequency is too noisy for binning. For reference: MetaBAT2's own default is 2,500 bp and 1,500 bp is the shortest contig it accepts, while published binning benchmarks commonly use 1,000–1,500 bp. 2,000 bp is a middle value and has not been compared against 1,500 bp on our own data. |
 | coverage | every sample's reads mapped to every assembly (bowtie2 `--sensitive`) | Coverage that co-varies across samples is the strongest binning signal. It gave clearly more and cleaner MAGs than single-sample coverage in our data. |
 | MetaBAT2 / CONCOCT | `--seed 42` / `-s 42`; CONCOCT on 10 kb pieces | Without a seed the bins differ between runs. Cutting long contigs into pieces keeps them from dominating CONCOCT's clustering. |
 | MaxBin2 | all samples' depths (`-abund_list`) | Same coverage signal as the other binners. "Too few marker genes" counts as 0 bins and is not an error. |

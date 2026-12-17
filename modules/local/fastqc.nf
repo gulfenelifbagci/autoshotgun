@@ -16,7 +16,7 @@ process FASTQC {
     val stage
 
     output:
-    tuple val(meta), path('*.html'), emit: html
+    tuple val(meta), path('*.html')
     tuple val(meta), path('*.zip') , emit: zip
     path 'versions.yml'            , emit: versions
 
