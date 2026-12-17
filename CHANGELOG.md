@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Repository layout and documentation
+
+- `main.nf` is split into an entry script, `workflows/autoshotgun.nf` and six subworkflows in `subworkflows/local/` (read_preparation, read_profiling, assembly, binning, mag_analysis, contig_annotation); the samplesheet functions are in `subworkflows/local/utils_autoshotgun.nf`. **Results do not change:** the stub run gives the same output files, summary tables and software versions, and every task the same CPU, memory and time, as before (also with `--skip_assembly`, `--binning_coverage single` and without CheckM2/CARD). Task names in the log and in `versions.yml` now carry the subworkflow (`AUTOSHOTGUN:MAG_ANALYSIS:CHECKM2`); `software_versions.yml` and the TRUBA job names use the short name as before. Runs started before this change cannot be continued with `-resume`.
+- README shortened to an overview; the details moved to `docs/`: `usage.md` (new), `methods.md` (settings and why, a methods paragraph, scope and limitations), `output.md` (by pipeline stage), `troubleshooting.md` (new), `resources.md` (new). References moved to `CITATIONS.md`.
+- `CONTRIBUTING.md` (layout, adding a step, tests), GitHub issue and pull request templates.
+
+### Other changes
+
 Tested on TRUBA: `-profile test,truba,singularity` runs to the end (16 min).
 
 - TRUBA: SLURM job names contain only letters, digits and `_ . -` (TRUBA's sbatch refused names like `nf-PREPARE_READS_(T2)`).

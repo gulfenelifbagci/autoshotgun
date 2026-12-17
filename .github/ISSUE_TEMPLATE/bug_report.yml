@@ -1,0 +1,45 @@
+name: Bug report
+description: A run failed or gave a wrong result
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The full `nextflow run ...` command, and your parameter file if you used one (paths can be shortened).
+      render: bash
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error
+      description: The error block Nextflow printed at the end, and `.command.err` from the failed task's work folder.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: autoshotgun version or commit, and Nextflow version (`nextflow -version`).
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Where and how
+      multiple: true
+      options: [TRUBA, other SLURM cluster, workstation, singularity / apptainer, docker, conda]
+  - type: textarea
+    id: log
+    attributes:
+      label: .nextflow.log
+      description: Attach the `.nextflow.log` file of the run (drag it into this box).
