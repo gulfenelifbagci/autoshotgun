@@ -35,7 +35,8 @@ workflow {
     } else {
         def samples = readSamplesheet(params.input)
         stepPlan()
-        TrubaQueue.checkLimits()    // -profile truba: warns if this run could reach TRUBA's limit on submitted jobs
+        // lib/ classes are loaded by name: `nextflow lint` in 25.10 does not know them and reports "not defined"
+        nextflow.Global.session.classLoader.loadClass('TrubaQueue').checkLimits()    // -profile truba: warns if this run could reach TRUBA's limit on submitted jobs
         AUTOSHOTGUN(samples, sampleMetadata(params.input))
     }
 
@@ -43,7 +44,7 @@ workflow {
     // at the end: pipeline_info/run_performance.{md,html} and summary/results_overview.{md,html}
     // (-profile truba also: pipeline_info/truba_queue_report.md)
     workflow.onComplete {
-        TrubaQueue.onComplete()     // does nothing without -profile truba
-        RunReport.onComplete()
+        nextflow.Global.session.classLoader.loadClass('TrubaQueue').onComplete()     // does nothing without -profile truba
+        nextflow.Global.session.classLoader.loadClass('RunReport').onComplete()
     }
 }
