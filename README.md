@@ -52,6 +52,115 @@ nextflow run main.nf -profile singularity -params-file my_params.yaml -resume
 [`assets/params_example.yaml`](assets/params_example.yaml) is a parameter file with every database; copy it and change the paths.
 On TRUBA, follow [docs/truba.md](docs/truba.md).
 
+## What you get at the end of a run
+
+Besides the tables in `summary/` and the MultiQC report, every run ends with two reports, as HTML (open in a browser) and Markdown (readable with `less` on a cluster). The pipeline writes them itself; the paths are printed when the run ends.
+
+| report | what it says |
+|---|---|
+| `summary/results_overview.html` | the results in short tables: reads and assembly per sample, MAGs by quality and phylum, species clusters and their abundance, resistance genes on contigs and in MAGs, plasmids and viruses, CAZymes, read-based profiles. Under each table: the files with the details. |
+| `pipeline_info/run_performance.html` | how the run went: wall time; core-hours asked and used, CPU efficiency and peak memory per stage, step and sample; failed attempts; the longest tasks; time waited in the queue. Steps that keep far fewer cores busy than they asked for are marked. |
+| `pipeline_info/truba_queue_report.md` | with `-profile truba` only: for each sample, which steps fitted on the `debug` queue, which did not and why, and where they went (see below) |
+
+## Running on TRUBA
+
+Use `-profile truba,singularity`. Setup, keeping a run alive and the details: [docs/truba.md](docs/truba.md).
+
+**Queues.** TRUBA's `debug` queue starts a job at once but stops it after 4 h. `barbun`, `orfoz` and `hamsi` (the "long queues") allow 3 days, but a job waits there until nodes are free, often for days. The pipeline therefore starts **every step on `debug`**, and moves a step to a long queue only when `debug` has proven too small for it:
+
+1. **A failed `debug` job is checked.** It counts as "too small" only if SLURM's own record says so: a `CANCELLED ... DUE TO TIME LIMIT` or out-of-memory line in the job log, the state `TIMEOUT` / `OUT_OF_MEMORY` in `sacct`, or exit status 140 after the job ran its whole 4 h. Any other failure is an ordinary error and is tried once more on `debug`.
+2. **Out of memory, but `debug` can give more:** the step runs on `debug` again with twice the memory.
+3. **metaSPAdes** continues from its checkpoint. If a 4 h attempt finished at least one more SPAdes stage, it is still progressing and runs on `debug` again (up to 7 times). Only an attempt that finished no new stage (one stage longer than 4 h) sends it to a long queue.
+4. **Otherwise the long queues are compared.** The pipeline asks SLURM (`sbatch --test-only`, which submits nothing) when a job of the right shape would start on each long queue, and sends the step to the one that would start it first. Each queue gets the request it requires: 20 cores per job on `barbun`, 56 on `hamsi`, 56 or 112 on `orfoz`, with enough memory and time. SLURM's estimates are pessimistic, so they are used to compare queues, not as a promise.
+5. With `-resume`, a step already proven too small for `debug` skips `debug` and goes straight to a long queue.
+
+Every decision is printed when it is made (`WARN: [METASPADES BYH2] attempt 2 on debug stopped by the time limit ...`) and kept in `pipeline_info/truba_queue_report.md`.
+
+**Job sizes.** On `debug` each step asks for the cores it really keeps busy and the memory it needs, measured on a 14-sample run (table in `conf/truba.config`). TRUBA warns users whose jobs keep far fewer cores busy than they asked for; in that run, with 56 cores for every step, Trimmomatic used 2.6 and FastQC 2.
+
+**Limits.** TRUBA allows 100 submitted jobs per user and 40 running per user on `debug` and `barbun`. The pipeline keeps at most 40 jobs submitted, and at the start of a run warns if your other jobs leave too little room.
+
+## Parameters
+
+Give them on the command line (`--outdir results`) or in a parameter file (`-params-file my_params.yaml`, see [`assets/params_example.yaml`](assets/params_example.yaml)). More detail: [docs/usage.md](docs/usage.md#parameters).
+
+**Input and output**
+
+| parameter | default | meaning |
+|---|---|---|
+| `--input` | – | samplesheet (CSV), or a folder of FASTQ files: then the pipeline only writes a samplesheet draft to check |
+| `--outdir` | `results` | output folder |
+
+**Databases.** A database that is not given skips its step; the skipped steps are listed at the start. How to download each: [docs/databases.md](docs/databases.md).
+
+| parameter | used by |
+|---|---|
+| `--host_fasta` | host read removal: host genome FASTA (may be `.gz`) or a minimap2 index (`.mmi`) |
+| `--metaphlan_db` | MetaPhlAn species profile (HUMAnN reuses it) |
+| `--metaphlan_index` | name of the MetaPhlAn index (default `mpa_vJun23_CHOCOPhlAnSGB_202403`, the one HUMAnN 3.9 needs) |
+| `--humann_nucleotide_db`, `--humann_protein_db` | HUMAnN (both needed) |
+| `--humann_utility_db` | KEGG Orthology tables from HUMAnN |
+| `--checkm2_db` | CheckM2, and with it every MAG step after binning |
+| `--gtdbtk_db` | GTDB-Tk taxonomy and the MAG tree |
+| `--amrfinder_db` | AMRFinderPlus on the MAGs |
+| `--card_db` | CARD resistance gene search on all contigs |
+| `--genomad_db` | plasmid and virus contigs |
+| `--dbcan_db` | CAZymes (with `--run_dbcan`) |
+
+**Switches**
+
+| parameter | default | meaning |
+|---|---|---|
+| `--skip_host_removal` | `false` | `true`: reads are not from a host, or host reads were already removed |
+| `--skip_assembly` | `false` | `true`: read-based profiles only (no assembly, MAGs or contig ARGs) |
+| `--binning_coverage` | `multi` | `multi`: every sample's reads mapped to every assembly (more and better MAGs; work grows with samples²); `single`: each sample's own reads only |
+| `--run_dbcan` | `false` | `true`: CAZymes of the MAGs (needs `--dbcan_db`) |
+
+**TRUBA** (with `-profile truba`; see "Running on TRUBA" above)
+
+| parameter | default | meaning |
+|---|---|---|
+| `--truba_queue` | `debug` | the queue every step starts on. `barbun`, `hamsi` or `orfoz`: every step runs on that queue (24 h per job, doubled on a retry), with no comparison of queues |
+| `--truba_escalate` | `true` | `true`: a step that SLURM proves too big for `debug` is moved to a long queue. `false`: no step ever goes to a long queue; a step that does not fit on `debug` stops the run, with the reason in the log. Use `false` when nothing may wait in a long queue. |
+| `--truba_long_queues` | `barbun,orfoz,hamsi` | the long queues compared when a step has to leave `debug`. `barbun` alone: only barbun is used |
+| `--truba_queue_shapes` | `barbun:20:9500,hamsi:56:3400,orfoz:56:2170,orfoz:112:2170` | what each long queue requires: `queue:cores per job:most memory per core (MB)`. `barbun:20:9500` means a barbun job asks for 20 cores and can have up to 20 × 9500 MB = 190 GB. The smallest shape that holds the step's memory is used. Change it only if TRUBA's rules change. |
+
+**Resources**
+
+| parameter | default | meaning |
+|---|---|---|
+| `--max_cpus`, `--max_memory` | the machine running Nextflow; with `-profile truba`: 112 cores, 243 GB | the most one task may ask for; a larger request is lowered to it. With `-profile truba` leave them unset: a lower value would cut long-queue requests back |
+| `--max_time` | `72.h` | the longest one task may ask for |
+
+**Fixed analysis settings.** These are parameters too, but changing one changes what counts as a MAG, an ARG or a species, so record it in your methods. Why each value: [docs/methods.md](docs/methods.md#settings-used-in-every-run).
+
+| parameter | default | meaning |
+|---|---|---|
+| `--adapters` | `NexteraPE-PE.fa` | Trimmomatic adapter file name, or a path to your own FASTA |
+| `--trim_illuminaclip` | `2:30:10` | Trimmomatic ILLUMINACLIP (seed mismatches : palindrome : simple clip threshold) |
+| `--trim_leading`, `--trim_trailing` | `3`, `3` | cut bases below this quality from the start / end of a read |
+| `--trim_slidingwindow` | `4:15` | cut once the mean quality of 4 bases drops below 15 |
+| `--trim_minlen` | `36` | drop reads shorter than this after trimming (and their pair) |
+| `--min_contig_len` | `2000` | shortest contig used for binning |
+| `--metabat_min_contig` | `2000` | shortest contig MetaBAT2 uses |
+| `--concoct_chunk` | `10000` | CONCOCT cuts contigs into pieces of this length |
+| `--dastool_score` | `0.5` | DAS Tool score threshold for keeping a bin |
+| `--hq_completeness`, `--hq_contamination` | `90`, `5` | high-quality MAG: completeness > 90 % and contamination < 5 % (MIMAG) |
+| `--mq_completeness`, `--mq_contamination` | `50`, `10` | medium-quality MAG: completeness ≥ 50 % and contamination < 10 % (MIMAG) |
+| `--drep_ani` | `0.95` | ANI for one species cluster (dRep) |
+| `--coverm_min_identity`, `--coverm_min_aligned` | `95`, `75` | a read counts for a MAG's abundance at ≥ 95 % identity over ≥ 75 % of its length |
+| `--card_identity`, `--card_evalue` | `70`, `1e-5` | thresholds of a CARD hit on the contigs |
+| `--card_whole_gene` | `80` | % of the CARD protein a hit must cover to count as a whole gene |
+| `--gtdbtk_pplacer_cpus` | `1` | pplacer threads in GTDB-Tk; each one adds a lot of memory |
+| `--seed` | `42` | random seed of MetaBAT2 and CONCOCT, so a run gives the same bins again |
+
+**Other**
+
+| parameter | default | meaning |
+|---|---|---|
+| `--publish_dir_mode` | `copy` | how results are put in `--outdir` (`copy`, `symlink`, ...) |
+| `--help` | `false` | print the help and stop |
+
 ## Documentation
 
 | | |
@@ -62,7 +171,7 @@ On TRUBA, follow [docs/truba.md](docs/truba.md).
 | [Methods](docs/methods.md) | the settings used in every run and why; a methods paragraph for your paper; scope and limitations |
 | [Resources](docs/resources.md) | CPU, memory and run time on real data |
 | [Troubleshooting](docs/troubleshooting.md) | common errors and what to do |
-| [Running on TRUBA](docs/truba.md) | setup, keeping a run alive, queues |
+| [Running on TRUBA](docs/truba.md) | setup, keeping a run alive, queue choice, job sizes |
 | [Contributing](CONTRIBUTING.md) | repository layout, adding a step, tests |
 
 ## Repository layout
@@ -78,6 +187,7 @@ assets/                      example samplesheet and parameter file, MultiQC con
 docs/                        documentation
 tests/                       test data (real tools) and stub data (wiring only)
 truba/                       helper script for long runs on TRUBA
+lib/                         TRUBA queue choice for -profile truba (lib/TrubaQueue.groovy)
 ```
 
 Details in [CONTRIBUTING.md](CONTRIBUTING.md).

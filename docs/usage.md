@@ -35,6 +35,7 @@ P02,run1,raw/P02_run1_R1.fastq.gz,raw/P02_run1_R2.fastq.gz,,,case
 
 - Separators: comma, semicolon or tab. Files saved from Excel also work (byte-order mark, quoted values and blank lines are handled).
 - After its runs are joined, each sample is checked for matching R1/R2 read counts.
+- The order of the rows does not matter: samples are started largest first (total FASTQ size), so the longest assemblies start earliest. The order is printed at the start of the run.
 - Example: [assets/samplesheet_example.csv](../assets/samplesheet_example.csv).
 
 **MD5 sums from ENA.** Add them whenever you can: a truncated download otherwise goes unnoticed until a later step fails (see [troubleshooting](troubleshooting.md#a-sample-fails-early-or-fastqc_raw-is-ignored)). The ENA file report gives them:
@@ -106,7 +107,10 @@ A missing database skips its step. Download commands: [databases.md](databases.m
 |---|---|---|
 | `--max_cpus`, `--max_memory` | the machine running Nextflow | upper limit for one task; a larger request is reduced to the limit |
 | `--max_time` | `72.h` | upper time limit for one task |
-| `--truba_queue` | `debug` | TRUBA queue, with `-profile truba` |
+| `--truba_queue` | `debug` | first TRUBA queue of every step, with `-profile truba`; a step that does not fit is moved to a longer queue ([truba.md](truba.md#4-queues-a-step-that-does-not-fit-on-debug)) |
+| `--truba_escalate` | `true` | move a step that SLURM stopped on `debug` (time or memory) to the long queue that starts it first |
+| `--truba_long_queues` | `barbun,orfoz,hamsi` | queues compared with `sbatch --test-only` |
+| `--truba_queue_shapes` | `barbun:20:9500,hamsi:56:3400,orfoz:56:2170,orfoz:112:2170` | what each long queue requires: `queue:cores per job:most MB per core`; the smallest shape that holds the step's memory is used |
 
 ### Fixed analysis settings
 

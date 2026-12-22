@@ -35,6 +35,15 @@ workflow {
     } else {
         def samples = readSamplesheet(params.input)
         stepPlan()
+        TrubaQueue.checkLimits()    // -profile truba: warns if this run could reach TRUBA's limit on submitted jobs
         AUTOSHOTGUN(samples, sampleMetadata(params.input))
+    }
+
+    // -profile truba: which tasks fitted on debug and where the others went (pipeline_info/truba_queue_report.md)
+    // at the end: pipeline_info/run_performance.{md,html} and summary/results_overview.{md,html}
+    // (-profile truba also: pipeline_info/truba_queue_report.md)
+    workflow.onComplete {
+        TrubaQueue.onComplete()     // does nothing without -profile truba
+        RunReport.onComplete()
     }
 }

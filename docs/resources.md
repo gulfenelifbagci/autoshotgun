@@ -27,7 +27,7 @@ Defaults from `nextflow.config`. A failed step is retried once with twice the me
 | `process_high_memory` | 20 | 120 GB | 24 h | metaSPAdes |
 | GTDB-Tk (set by name, overrides the label) | 20 | 160 GB | 24 h | GTDB-Tk classify and align; no retry |
 
-The label of each step is in its module file (`modules/local/<tool>.nf`). On TRUBA, `-profile truba` replaces these with TRUBA's job sizes (56 cores, 110 GB per job): [truba.md](truba.md#4-queues-and-resources-set-by--profile-truba).
+The label of each step is in its module file (`modules/local/<tool>.nf`). On TRUBA, `-profile truba` replaces these with TRUBA's job sizes (56 cores, 110 GB per job): [truba.md](truba.md#5-resources-per-job-set-by--profile-truba).
 
 ## Disk
 

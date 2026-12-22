@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+### End-of-run reports
+
+- `summary/results_overview.{html,md}`: the results in short tables (reads and assembly per sample, MAGs by tier and phylum, species clusters and abundance, resistance genes on contigs and in MAGs, plasmids and viruses, CAZymes, read-based profiles), each followed by the files with the details.
+- `pipeline_info/run_performance.{html,md}`: wall time, core-hours asked and used, CPU efficiency and peak memory per stage, step and sample; failed attempts; longest tasks; queue waits. Steps below 50 % CPU efficiency are marked. Both written by `lib/RunReport.groovy` from the trace and the summary tables, for every profile.
+- The trace now has the columns these reports read (`process`, `tag`, `attempt`, `queue`, `cpus`, `memory`, `start`, `complete`, ...).
+
+### metaSPAdes stays on debug while it progresses; every parameter in the README
+
+- metaSPAdes stopped at 4 h on `debug` runs on `debug` again, from its checkpoint, as long as the attempt finished at least one more SPAdes stage (files in `spades_checkpoints/<sample>/pipeline_state/`), up to 7 attempts. Only an attempt that finished no new stage sends it to a long queue. In Özlem's run BSH4 would stay on `debug`; BYH2 (twice stopped inside K55) would go to `barbun`.
+- README: what the end-of-run reports hold, how the TRUBA queue choice works, and every parameter with its default and meaning. `--help` lists the TRUBA parameters.
+
+### Largest samples first
+
+- Samples enter the pipeline largest first (total FASTQ size), so the longest assemblies start earliest and the final MAG stage, which waits for every sample, is not held up by a deep sample that started last (BYH2 in Özlem's run). The order is printed at the start. Task hashes (`-resume`) and the summary tables (sorted by sample name) do not change.
+
+### TRUBA: job sizes from measured use
+
+- On `debug`, each step asks for the cores it keeps busy and the memory it needs (`ext.truba` in `conf/truba.config`), from Özlem's run (14 pigeon gut samples): e.g. FastQC and Trimmomatic 4 cores instead of 56, geNomad 24, HUMAnN 48. In that run the same tasks asked for 5,325 core-hours and used 2,221 (42 %); several steps were below 5 %, which TRUBA's efficiency check flags.
+- Time asked on a long queue after a `debug` time limit: at least 24 h and 2 × (was 3 ×) the work done on `debug` (BYH2 needed 7.6 h on `barbun` from its checkpoint).
+
+### TRUBA: a step that does not fit on debug moves to a longer queue by itself
+
+- `-profile truba` starts every step on `debug`. When SLURM shows that `debug` stopped a step (time-limit or out-of-memory line in the job log, `sacct` state, or exit 140 after the whole time limit), the step is sent once more to the long queue that `sbatch --test-only` says would start it first (`barbun`, `orfoz`, `hamsi`), in the job shape that queue requires and with enough time and memory. Out of memory that `debug` can still cover stays on `debug` with twice the memory. Any other error is retried once, as before. `lib/TrubaQueue.groovy`, `conf/truba.config`.
+- Report per sample: `pipeline_info/truba_queue_report.md` and `.tsv` (which steps fitted on debug, the evidence, the queues compared, the queue chosen, wait and run time), plus a summary line at the end of the run.
+- `-resume` remembers a step that proved too small for `debug` and sends it straight to a long queue.
+- Fixed: `--truba_queue hamsi` (and `orfoz`, `barbun`) did not work: these queues refuse Nextflow's `-c N`; jobs now ask `-N 1 --ntasks-per-node=N --cpus-per-task=1`.
+- Fixed: time limits no longer depend on `resourceLimits` trimming 8–24 h label requests down to 4 h without an error; every job's time is set explicitly.
+- metaSPAdes no longer retries six times on `debug`: an attempt stopped at 4 h goes to a long queue and continues from its checkpoint (a single SPAdes stage longer than 4 h looped on `debug`).
+- `executor.queueSize` 4 → 40 and `submitRateLimit` 10 → 30 per minute, within TRUBA's limits (100 submitted jobs per user, 40 running per user on `debug` and `barbun`). At the start of a run the pipeline reads the limit (`sacctmgr`) and the user's jobs (`squeue`) and warns if the run could reach it.
+- New parameters `--truba_escalate`, `--truba_long_queues`, `--truba_queue_shapes`; with `-profile truba` the job limits are 112 cores, 243 GB, 72 h.
+- `truba/run_on_debug.sh` finds Nextflow on the `PATH` (it assumed `/arf/scratch/$USER/bin`).
+- Test without TRUBA: `tests/truba/run_test.sh` (fake SLURM with TRUBA's rules).
+
+Not yet run on TRUBA itself. Tested locally with Nextflow 26.10.7 and 25.10.4 on the stub pipeline and a fake SLURM: time limit → `barbun`, out of memory beyond debug → `orfoz` 112 cores, out of memory within debug → `debug`, ordinary error and exit 140 without SLURM evidence → no move, a run stopped and resumed → `debug` skipped, long-queue time limit → twice the time, `--truba_escalate false`, no estimates from `sbatch`, `--truba_queue hamsi`.
+
 ### Module clean-up
 
 - Removed the `stub:` blocks of MAG_FILTER, SUMMARY and SOFTWARE_VERSIONS. They were character-for-character copies of their `script:` blocks; Nextflow runs the script block under `-stub` when a process defines no stub, so the stub run still checks these three steps and still writes their tables.

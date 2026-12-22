@@ -14,8 +14,13 @@ results/
   mags/             HQ/MQ MAGs and everything computed on them
   contig_args/      CARD hits on all contigs
   mobile_elements/  geNomad plasmids and viruses
-  pipeline_info/    software versions and Nextflow reports
+  pipeline_info/    software versions, Nextflow reports, run_performance.html
 ```
+
+Two reports are written at the end of every run, as HTML (open in a browser) and Markdown (readable with `less` on the cluster):
+
+- **`summary/results_overview.html`**: what came out, in short tables: reads and assembly per sample, MAGs by quality and phylum, species clusters and their abundance, resistance genes on contigs and in MAGs, plasmids and viruses, CAZymes, read-based profiles. Under each table, the files that hold the details.
+- **`pipeline_info/run_performance.html`**: how the run went: wall time, core-hours asked and used and CPU efficiency per stage, step and sample, peak memory, failed attempts, the longest tasks, time waited in the queue. Steps that keep much less busy than they asked for are marked (TRUBA warns about such jobs).
 
 Folders of skipped steps are not created.
 
@@ -106,4 +111,6 @@ Extra samplesheet columns (e.g. `group`, `sex`, `age`) appear right after `Sampl
 ## Pipeline information
 
 - **`pipeline_info/software_versions.yml`**: every tool version, per step, and the CheckM2, GTDB, AMRFinderPlus and CARD releases
+- **`pipeline_info/run_performance.html`** (and `.md`): see the top of this page
+- **`pipeline_info/truba_queue_report.md`** (with `-profile truba`): which steps fitted on TRUBA's `debug` queue and where the others went ([truba.md](truba.md#4-queues-a-step-that-does-not-fit-on-debug))
 - **`pipeline_info/report.html`, `timeline.html`, `trace.tsv`, `dag.html`**: Nextflow's execution report, timeline, per-task trace (CPU, memory, time) and the workflow graph
