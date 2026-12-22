@@ -103,15 +103,29 @@ def readSamplesheet(path) {
         s.md5_1 << (row.md5_1 ?: '').toLowerCase()
         s.md5_2 << (row.md5_2 ?: '').toLowerCase()
     }
+    // Largest samples first: every step takes its samples in this order, so the longest assemblies start earliest,
+    // and the last stage (CheckM2, GTDB-Tk, dRep), which waits for every sample, is not held up by a deep sample
+    // that started last. Only the order changes: task hashes (-resume) and the summary tables (sorted by name) do not.
     def samples = bySample.collect { id, s ->
         [[id: id, runs: s.runs, md5_1: s.md5_1, md5_2: s.md5_2], s.r1, s.r2]
-    }
+    }.sort { x -> -fastqBytes(x[1] + x[2]) }
     def multi = samples.findAll { x -> x[0].runs.size() > 1 }
     log.info "Samplesheet: ${samples.size()} samples from ${rows.size()} runs" +
-        (multi ? "; joined: ${multi.collect { x -> "${x[0].id} (${x[0].runs.size()} runs)" }.join(', ')}" : '')
+        (multi ? "; joined: ${multi.collect { x -> "${x[0].id} (${x[0].runs.size()} runs)" }.join(', ')}" : '') +
+        (samples.size() > 1 ? "; started largest first: ${samples.collect { x -> "${x[0].id} (${humanBytes(fastqBytes(x[1] + x[2]))})" }.join(', ')}" : '')
     if (samples.size() < 2 && !params.skip_assembly && params.binning_coverage == 'multi')
         log.warn "Only one sample: multi-sample coverage gives no benefit; binning uses this sample's own reads."
     return samples
+}
+
+// Total size of a sample's FASTQ files (0 for a file whose size cannot be read, e.g. a remote one)
+def fastqBytes(files) {
+    return files.sum { f -> try { f.size() as long } catch (Exception _e) { 0L } } as long
+}
+
+def humanBytes(long b) {
+    return b >= 1073741824L ? String.format(Locale.US, '%.1f GB', b / 1073741824d)
+         : (b >= 1048576L ? String.format(Locale.US, '%.0f MB', b / 1048576d) : String.format(Locale.US, '%.0f KB', b / 1024d))
 }
 
 // Extra samplesheet columns (e.g. group, sex, age): one value per sample, added to the summary tables next to Sample.

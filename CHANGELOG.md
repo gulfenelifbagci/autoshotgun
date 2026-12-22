@@ -8,6 +8,10 @@
 - `pipeline_info/run_performance.{html,md}`: wall time, core-hours asked and used, CPU efficiency and peak memory per stage, step and sample; failed attempts; longest tasks; queue waits. Steps below 50 % CPU efficiency are marked. Both written by `lib/RunReport.groovy` from the trace and the summary tables, for every profile.
 - The trace now has the columns these reports read (`process`, `tag`, `attempt`, `queue`, `cpus`, `memory`, `start`, `complete`, ...).
 
+### Largest samples first
+
+- Samples enter the pipeline largest first (total FASTQ size), so the longest assemblies start earliest and the final MAG stage, which waits for every sample, is not held up by a deep sample that started last (BYH2 in Özlem's run). The order is printed at the start. Task hashes (`-resume`) and the summary tables (sorted by sample name) do not change.
+
 ### TRUBA: job sizes from measured use
 
 - On `debug`, each step asks for the cores it keeps busy and the memory it needs (`ext.truba` in `conf/truba.config`), from Özlem's run (14 pigeon gut samples): e.g. FastQC and Trimmomatic 4 cores instead of 56, geNomad 24, HUMAnN 48. In that run the same tasks asked for 5,325 core-hours and used 2,221 (42 %); several steps were below 5 %, which TRUBA's efficiency check flags.

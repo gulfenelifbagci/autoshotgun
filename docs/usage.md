@@ -35,6 +35,7 @@ P02,run1,raw/P02_run1_R1.fastq.gz,raw/P02_run1_R2.fastq.gz,,,case
 
 - Separators: comma, semicolon or tab. Files saved from Excel also work (byte-order mark, quoted values and blank lines are handled).
 - After its runs are joined, each sample is checked for matching R1/R2 read counts.
+- The order of the rows does not matter: samples are started largest first (total FASTQ size), so the longest assemblies start earliest. The order is printed at the start of the run.
 - Example: [assets/samplesheet_example.csv](../assets/samplesheet_example.csv).
 
 **MD5 sums from ENA.** Add them whenever you can: a truncated download otherwise goes unnoticed until a later step fails (see [troubleshooting](troubleshooting.md#a-sample-fails-early-or-fastqc_raw-is-ignored)). The ENA file report gives them:
