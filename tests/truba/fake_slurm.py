@@ -11,6 +11,9 @@ Behaviour is driven by environment variables:
   FAKE_DURATIONS    "METASPADES-B=6": hours the job needs at 56 cores (scaled by 56/cores); default 0.05
   FAKE_MEMNEED      "METASPADES-C=150": GB the job needs; less is an out-of-memory kill
   FAKE_FAIL         "MAXBIN2-A=1": the job fails with this exit status after its duration, with no SLURM message
+  FAKE_SPADES       "METASPADES-A=9": a metaSPAdes job that progresses for its first 9 time limits: each one writes
+                    one more SPAdes stage file into FAKE_CKPT_DIR/<sample>/pipeline_state/ and the work done counts;
+                    after that (and without it) a stopped job starts its stage again: no progress
 Keys are matched against the job name (nf-<PROCESS>-<tag>) as substrings.
 """
 import json, os, re, signal, subprocess, sys, time, datetime, shlex
@@ -220,7 +223,8 @@ def run(jid):
     job['state'] = 'RUNNING'
     job['start'] = time.time()
     save(job)
-    need_h = match(kv('FAKE_DURATIONS'), job['name'], 0.05) * 56 / max(job['cores'], 1)
+    need56 = match(kv('FAKE_DURATIONS'), job['name'], 0.05)          # hours at 56 cores
+    need_h = need56 * 56 / max(job['cores'], 1)
     need_mem = match(kv('FAKE_MEMNEED'), job['name'], 0) * 1024
     out = open(job['output'], 'a')
     stamp = datetime.datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
@@ -233,8 +237,23 @@ def run(jid):
         job.update(state='OUT_OF_MEMORY', end=time.time(), exit='0:125')
         save(job)
         return
+    pfile = os.path.join(STATE, 'progress_' + job['name'] + '.json')
+    allowed = match(kv('FAKE_SPADES'), job['name'], 0)
+    progress = allowed > (json.load(open(pfile)).get('stops', 0) if os.path.exists(pfile) else 0)
+    if os.path.exists(pfile):                                          # work already done (in 56-core hours)
+        need56 = max(0.001, need56 - json.load(open(pfile))['done_h'])
+    need_h = need56 * 56 / max(job['cores'], 1)
     if need_h > job['limit_h']:
         time.sleep(job['limit_h'] * HOUR)
+        prev = json.load(open(pfile)) if os.path.exists(pfile) else {'done_h': 0, 'stops': 0}
+        json.dump({'done_h': prev['done_h'] + (job['limit_h'] * job['cores'] / 56 if progress else 0),
+                   'stops': prev['stops'] + 1}, open(pfile, 'w'))
+        if progress:
+            sample = job['name'].split('METASPADES-', 1)[-1]
+            d = os.path.join(os.environ.get('FAKE_CKPT_DIR', '/tmp'), sample, 'pipeline_state')
+            os.makedirs(d, exist_ok=True)
+            n = len(os.listdir(d))
+            open(os.path.join(d, f'stage_{n}_k{21 + 12 * n}'), 'w').close()
         stamp = datetime.datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
         out.write(f"slurmstepd: error: *** JOB {jid} ON {job['partition']}101 CANCELLED AT {stamp} DUE TO TIME LIMIT ***\n")
         out.close()

@@ -110,6 +110,7 @@ A missing database skips its step. Download commands: [databases.md](databases.m
 | `--truba_queue` | `debug` | first TRUBA queue of every step, with `-profile truba`; a step that does not fit is moved to a longer queue ([truba.md](truba.md#4-queues-a-step-that-does-not-fit-on-debug)) |
 | `--truba_escalate` | `true` | move a step that SLURM stopped on `debug` (time or memory) to the long queue that starts it first |
 | `--truba_long_queues` | `barbun,orfoz,hamsi` | queues compared with `sbatch --test-only` |
+| `--truba_queue_shapes` | `barbun:20:9500,hamsi:56:3400,orfoz:56:2170,orfoz:112:2170` | what each long queue requires: `queue:cores per job:most MB per core`; the smallest shape that holds the step's memory is used |
 
 ### Fixed analysis settings
 

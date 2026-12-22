@@ -43,6 +43,12 @@ def helpMessage() {
       --outdir                Output folder                                              [${params.outdir}]
       --max_cpus / --max_memory   Upper limits for one task                [all of the machine running Nextflow]
 
+    TRUBA (-profile truba; README "Running on TRUBA", docs/truba.md):
+      --truba_queue           Queue every step starts on; barbun/hamsi/orfoz: every step there   [${params.truba_queue}]
+      --truba_escalate        Move a step SLURM proves too big for debug to a long queue          [${params.truba_escalate}]
+      --truba_long_queues     Long queues compared with sbatch --test-only                        [${params.truba_long_queues}]
+      --truba_queue_shapes    queue:cores per job:max MB per core of each long queue
+
     Every other setting has a fixed, documented default (docs/methods.md: "Settings used in every run").
     """.stripIndent()
 }

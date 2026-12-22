@@ -11,6 +11,10 @@
  *          once, to the queue that would start it first.
  *       -> exception: out of memory with a request that debug can still give (more cores x 2170 MB): it runs on
  *          debug again with twice the memory.
+ *       -> exception: metaSPAdes, which continues from its checkpoint. If the attempt finished at least one more
+ *          SPAdes stage (a new file in <work>/spades_checkpoints/<sample>/pipeline_state/), it is still progressing:
+ *          it runs on debug again, from the checkpoint. Only an attempt that finished no new stage (one stage longer
+ *          than 4 h, as BYH2's K55 in December 2026) sends it to a long queue.
  *   - anything else is an ordinary error: retried once on the same queue, as before.
  * Each step, decision and the evidence behind it goes to <outdir>/pipeline_info/truba_queue/ and to the report
  * <outdir>/pipeline_info/truba_queue_report.md (and .tsv), which is rewritten after each decision and at the end.
@@ -209,7 +213,32 @@ class TrubaQueue {
                    time: task.time?.toString(), exit: task.exitStatus, workDir: wd?.toString(), jobId: d.jobId,
                    elapsedH: d.elapsedH, verdict: d.verdict, evidence: d.evidence, when: now()]
         (st.attempts as List) << rec
-        boolean retriesLeft = attempt < MAX_ATTEMPTS
+        int maxAttempts = ((task.maxRetries ?: (MAX_ATTEMPTS - 1)) as int) + 1
+        boolean retriesLeft = attempt < maxAttempts
+
+        // metaSPAdes stopped by debug's time limit: still progressing (a new SPAdes stage finished)? then debug again
+        if (d.verdict == 'TIMEOUT' && cur.queue == DEBUG && enabled() && st.process == 'METASPADES' && retriesLeft) {
+            Map sp = spadesStages(st.tag as String)
+            int before = (st.spadesStages ?: 0) as int
+            if (sp.count < before) before = 0          // the checkpoint folder was started again (other reads, new run)
+            rec.spadesStages = sp.count
+            rec.spadesLast = sp.last
+            // keep the last attempt for a long queue: at most maxAttempts - 2 attempts on debug in a row
+            if (sp.count > before && attempt < maxAttempts - 1) {
+                st.spadesStages = sp.count
+                saveAttemptPlan(st, attempt + 1, null)
+                String msg = "attempt ${attempt} on debug stopped by the time limit, but SPAdes finished ${sp.count - before} more stage(s) " +
+                             "(now ${sp.count}, last: ${sp.last}): still progressing, attempt ${attempt + 1} continues on debug from the checkpoint"
+                event(st, attempt, 'progress', msg)
+                log.warn("[${label(st)}] ${msg}")
+                writeReportQuietly()
+                return 'RETRY'
+            }
+            (d.evidence as List) << (sp.count > before
+                ? "SPAdes still progressing (${sp.count} stages), but debug attempts are used up".toString()
+                : "SPAdes finished no new stage in this attempt (still ${sp.count}, last: ${sp.last ?: 'none'}): one stage takes longer than debug's 4 h".toString())
+            st.spadesStages = sp.count
+        }
 
         if (d.verdict in ['TIMEOUT', 'OOM'] && enabled() && retriesLeft) {
             long needMem = needMemoryMb(task, cur, d.verdict as String)
@@ -263,6 +292,19 @@ class TrubaQueue {
         event(st, attempt, 'failed', "exit ${task.exitStatus}: ${(d.evidence as List).join('; ')}")
         writeReportQuietly()
         return finalAction
+    }
+
+    /** Finished metaSPAdes stages of a sample: files stage_<n>_<name> in its checkpoint folder (modules/local/metaspades.nf). */
+    static Map spadesStages(String sample) {
+        try {
+            Path dir = Paths.get(workDirRoot(), 'spades_checkpoints', sample, 'pipeline_state')
+            if (!Files.isDirectory(dir)) return [count: 0, last: null]
+            List<String> names = dir.toFile().list().findAll { it ==~ /stage_\d+_.*/ }
+            String last = names.max { (it =~ /stage_(\d+)_/).with { m -> m.find() ? m.group(1) as int : -1 } }
+            return [count: names.size(), last: last]
+        } catch (Throwable e) {
+            return [count: 0, last: null]
+        }
     }
 
     /** What stopped the job: evidence from SLURM's job log, sacct and the task files. */
@@ -398,6 +440,7 @@ class TrubaQueue {
             String tag = st?.tag ?: t?.tag
             boolean escalated = st?.escalated as boolean
             boolean failedOnDebug = st && (st.attempts as List).any { it.queue == DEBUG && it.verdict in ['TIMEOUT', 'OOM'] }
+            boolean progressed = st && (st.events as List).any { it.kind == 'progress' }
             String finalQueue = t?.queue ?: (st ? lastPlannedQueue(st) : null)
             String status = t?.status ?: (st ? 'SUBMITTED' : '')
             // a later attempt was planned in this run but has not finished: it is the one that counts
@@ -408,6 +451,7 @@ class TrubaQueue {
             }
             String verdict = !st && finalQueue == DEBUG ? 'debug enough'
                     : escalated ? 'debug not enough'
+                    : progressed ? 'debug enough (continued from checkpoint)'
                     : failedOnDebug ? 'debug enough after more memory'
                     : finalQueue == DEBUG ? 'debug enough'
                     : (finalQueue ? "ran on ${finalQueue}" : '')
@@ -469,6 +513,7 @@ class TrubaQueue {
                     }
                     if (nextPlan) s << "  Next: ${describePlan(nextPlan)}\n"
                 }
+                (st.events as List).findAll { it.kind == 'progress' }.each { e -> s << "- ${e.message}.\n" }
                 (st.events as List).findAll { it.kind == 'remembered' }.each { e ->
                     s << "- **Run ${e.run}**: ${e.message}\n"
                     Map rp = (st.plans as Map)?.get("${e.run}#${e.attempt}".toString()) as Map

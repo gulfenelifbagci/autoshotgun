@@ -8,6 +8,11 @@
 - `pipeline_info/run_performance.{html,md}`: wall time, core-hours asked and used, CPU efficiency and peak memory per stage, step and sample; failed attempts; longest tasks; queue waits. Steps below 50 % CPU efficiency are marked. Both written by `lib/RunReport.groovy` from the trace and the summary tables, for every profile.
 - The trace now has the columns these reports read (`process`, `tag`, `attempt`, `queue`, `cpus`, `memory`, `start`, `complete`, ...).
 
+### metaSPAdes stays on debug while it progresses; every parameter in the README
+
+- metaSPAdes stopped at 4 h on `debug` runs on `debug` again, from its checkpoint, as long as the attempt finished at least one more SPAdes stage (files in `spades_checkpoints/<sample>/pipeline_state/`), up to 7 attempts. Only an attempt that finished no new stage sends it to a long queue. In Özlem's run BSH4 would stay on `debug`; BYH2 (twice stopped inside K55) would go to `barbun`.
+- README: what the end-of-run reports hold, how the TRUBA queue choice works, and every parameter with its default and meaning. `--help` lists the TRUBA parameters.
+
 ### Largest samples first
 
 - Samples enter the pipeline largest first (total FASTQ size), so the longest assemblies start earliest and the final MAG stage, which waits for every sample, is not held up by a deep sample that started last (BYH2 in Özlem's run). The order is printed at the start. Task hashes (`-resume`) and the summary tables (sorted by sample name) do not change.

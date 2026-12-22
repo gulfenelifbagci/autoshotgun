@@ -142,9 +142,11 @@ No `screen` is needed: everything is a SLURM job. To stop the whole run, cancel 
 | the 4 h limit | a long queue; time: at least 24 h, and at least 2 × the work done on debug (4 h × 56 cores) at the new core count (22 h on `barbun`'s 20 cores, so 24 h). In Özlem's run, BYH2 needed 7.6 h on `barbun` after two `debug` attempts. |
 | memory, and debug can give twice as much (up to 56 × 2170 MB = 121 GB) | `debug` again, with twice the memory (more cores) |
 | memory, more than debug can give | a long queue with twice the memory (220 GB fits only `orfoz` with 112 cores) |
+| metaSPAdes: the 4 h limit, but the attempt finished at least one more SPAdes stage | `debug` again, from the checkpoint (up to 7 attempts there): no queue waiting |
+| metaSPAdes: the 4 h limit and no new stage finished (one stage longer than 4 h) | a long queue, from the checkpoint |
 | the time limit of a long queue | the same comparison, with twice the time (at most 72 h) |
 
-**metaSPAdes** keeps its working folder in `work/spades_checkpoints/<sample>`, so the attempt on the long queue continues from the checkpoint the `debug` attempt left instead of starting over.
+**metaSPAdes** keeps its working folder in `work/spades_checkpoints/<sample>`, so every next attempt continues from the checkpoint the previous one left, also on another queue with another core count (`--restart-from last` allows `-t` and `-m` to change). SPAdes marks every finished stage with a file in `pipeline_state/`; the pipeline counts them after each `debug` attempt. In Özlem's run (December 2026) BSH4 finished on `debug` in its second attempt, while BYH2 stopped twice inside the same stage (K55): with this rule BSH4 stays on `debug` and only BYH2 goes to `barbun`.
 
 **`-resume` remembers.** A step that proved too small for `debug` skips `debug` when the same run is continued with `-resume` (also in the next round of `truba/run_on_debug.sh`), and goes straight to the queue that would start it first then. Changing the queue does not change Nextflow's task cache: finished steps stay finished.
 
