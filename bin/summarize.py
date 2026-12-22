@@ -263,7 +263,8 @@ def main():
         for f in card_files:
             s = sample_of(f, "_card.tsv")
             for line in open(f):
-                q, hit, ident, alen, qlen, slen, ev, bits = line.rstrip("\n").split("\t")
+                # qlen and bits are in the published DIAMOND output for the user; the summary does not use them
+                q, hit, ident, alen, _qlen, slen, ev, _bits = line.rstrip("\n").split("\t")
                 parts = hit.split("|")
                 acc = next((x for x in parts if x.startswith("ARO:")), "")
                 gene = parts[-1]

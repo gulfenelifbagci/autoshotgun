@@ -13,7 +13,7 @@ process GTDBTK_CLASSIFY {
 
     output:
     path 'gtdbtk.*.summary.tsv', emit: summary
-    path 'gtdbtk.log'          , emit: log
+    path 'gtdbtk.log'
     path 'versions.yml'        , emit: versions
 
     script:

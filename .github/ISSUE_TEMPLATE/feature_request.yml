@@ -1,0 +1,16 @@
+name: Feature request
+description: A new step, tool or option
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+      description: What should the pipeline do, and what question does it answer for your data?
+    validations:
+      required: true
+  - type: textarea
+    id: tools
+    attributes:
+      label: Tools and databases
+      description: Which tool (with a reference), which database, and roughly how much time and memory it needs.

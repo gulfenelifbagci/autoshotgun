@@ -1,6 +1,27 @@
-# Outputs
+# Output
 
-## summary/
+Everything is written to `--outdir` (default `results/`). Start with the [summary tables](#summary); the other folders hold the output of each step, in the order the pipeline runs them.
+
+```
+results/
+  summary/          the main tables: one row per MAG, species, gene or sample        ← start here
+  multiqc/          multiqc_report.html: QC of every step, MAGs per sample, ARG locations, software versions
+  reads/            read preparation: joined runs, trimming, host removal
+  qc/fastqc/        FastQC at three stages
+  read_based/       MetaPhlAn and HUMAnN profiles
+  assembly/         metaSPAdes contigs, metaQUAST
+  binning/          read mapping, depths, bins of each binner, DAS Tool
+  mags/             HQ/MQ MAGs and everything computed on them
+  contig_args/      CARD hits on all contigs
+  mobile_elements/  geNomad plasmids and viruses
+  pipeline_info/    software versions and Nextflow reports
+```
+
+Folders of skipped steps are not created.
+
+## Summary
+
+`summary/` joins the results of all steps into tab-separated tables.
 
 Extra samplesheet columns (e.g. `group`, `sex`, `age`) appear right after `Sample` in every table below that has a `Sample` column, so the tables can be filtered or grouped by them directly.
 
@@ -14,45 +35,75 @@ Extra samplesheet columns (e.g. `group`, `sex`, `age`) appear right after `Sampl
 | `card_hits.tsv` | protein hit vs CARD (all contigs) | gene, ARO, identity, % of the CARD protein covered, `Whole_gene` (≥ 80 %), gene family, drug class, mechanism; **`Location`**: `in_MAG` (in an HQ/MQ MAG), `unbinned` (contig ≥ 2 kb in no MAG), `short_contig` (< 2 kb, never binned); the MAG and its species; `Mobile_element` (plasmid / virus by geNomad) |
 | `cazymes_per_mag.tsv` | MAG | CAZyme counts per class (GH, GT, PL, CE, AA, CBM) |
 
-## Other folders
+## MultiQC report
 
-- **`reads/`**
-  - `prepare/<sample>_reads.tsv`: runs, read pairs, number of MD5 sums checked
-  - `trimmomatic/*.log`
-  - `host_removal/<sample>_host_removal.tsv`
-- **`qc/fastqc/{raw,trimmed,clean}/`**: FastQC reports at the three stages
+`multiqc/multiqc_report.html`, one page for the whole run:
+- FastQC at all three stages, Trimmomatic, metaQUAST, Bowtie2
+- the per-sample summary (with your samplesheet metadata columns), MAGs per sample, where the ARGs found on contigs are (in a MAG, unbinned, on a short contig)
+- **Software versions**: every tool, per step
+
+## Read preparation
+
+*Subworkflow `READ_PREPARATION`.*
+
+- **`reads/prepare/<sample>_reads.tsv`**: runs joined, read pairs, number of MD5 sums checked
+- **`reads/trimmomatic/*.log`**: Trimmomatic log per sample
+- **`reads/host_removal/<sample>_host_removal.tsv`**: read pairs before and after host removal, % host
+- **`host_index/host.mmi`**: the minimap2 index built from `--host_fasta`. Pass this file as `--host_fasta` in later runs to skip building it again.
+- **`qc/fastqc/{raw,trimmed,clean}/`**: FastQC reports after joining runs, after trimming and after host removal. `clean` is what every later step uses.
+
+## Read-based profiles
+
+*Subworkflow `READ_PROFILING`. Needs `--metaphlan_db` (and the HUMAnN databases for HUMAnN).*
+
 - **`read_based/metaphlan/`**
-  - per-sample profiles
-  - `merged_abundance_table.txt` (all ranks)
-  - `merged_species_table.txt` (species rows only)
+  - one profile per sample
+  - `merged_abundance_table.txt`: all samples, all ranks
+  - `merged_species_table.txt`: species rows only
 - **`read_based/humann/`**
   - per sample: gene families, pathway abundance, pathway coverage
-  - `merged/`: all samples joined, in CPM and relative abundance, plus KEGG Orthology tables (`ko_cpm_named.tsv`)
-  - `merged/split/`: stratified and unstratified tables
-- **`assembly/`**
-  - `metaspades/<sample>_contigs.fa.gz` (all contigs) and the SPAdes logs
-  - `metaquast/report.tsv`: N50, total length and contigs per sample
-  - `contigs_ge2000/`
-- **`binning/`**
-  - `mapping/`: bowtie2 logs for each assembly × sample pair
-  - `depth/`: depth tables
-  - one table per binner (contig → bin)
-  - `dastool/`: DAS Tool summary per sample
-- **`mags/`**
-  - `HQ/`, `MQ/`: MAG FASTA files, named `<sample>__<bin>.fa`
-  - `mag_quality.tsv`, `checkm2/`
-  - `gtdbtk/`
-  - `drep/`: `Cdb.csv` (cluster of each MAG), `Wdb.csv` (representatives), `representatives/`
-  - `coverm/`
-  - `tree/`: `mags_bac120.treefile` (Newick), `tree_note.txt` (model, left-out genomes), and the alignment
-  - `genes/`: Prodigal proteins and GFF
-  - `amrfinderplus/`, `dbcan/`
-- **`contig_args/diamond/`**: raw DIAMOND hits vs CARD per sample
+  - `merged/`: all samples joined, in CPM and relative abundance, plus KEGG Orthology tables (`ko_cpm_named.tsv`, with `--humann_utility_db`)
+  - `merged/split/`: stratified (per species) and unstratified tables
+
+## Assembly
+
+*Subworkflow `ASSEMBLY`. Skipped with `--skip_assembly`.*
+
+- **`assembly/metaspades/<sample>_contigs.fa.gz`**: all contigs, and the SPAdes logs
+- **`assembly/metaquast/report.tsv`**: N50, total length and number of contigs per sample
+- **`assembly/contigs_ge2000/`**: contigs ≥ 2 kb, the input of binning
+
+## Binning
+
+*Subworkflow `BINNING`.*
+
+- **`binning/mapping/`**: Bowtie2 logs for each assembly × sample pair (with `--binning_coverage multi`, every sample on every assembly)
+- **`binning/depth/`**: contig depth tables
+- **`binning/metabat2/`, `binning/maxbin2/`, `binning/concoct/`**: one table per binner (contig → bin)
+- **`binning/dastool/`**: DAS Tool summary per sample: the bins kept from the three binners
+
+## MAGs
+
+*Subworkflow `MAG_ANALYSIS`. Needs `--checkm2_db`; GTDB-Tk, AMRFinderPlus and dbCAN need their own databases.*
+
+- **`mags/HQ/`, `mags/MQ/`**: MAG FASTA files, named `<sample>__<bin>.fa`
+- **`mags/mag_quality.tsv`**, **`mags/checkm2/`**: CheckM2 completeness and contamination of every bin, and its tier
+- **`mags/gtdbtk/`**: GTDB-Tk classification
+- **`mags/drep/`**: `Cdb.csv` (species cluster of each MAG), `Wdb.csv` (representatives), `representatives/` (their FASTA files)
+- **`mags/coverm/`**: abundance of each representative in each sample
+- **`mags/tree/`**: `mags_bac120.treefile` (Newick), `tree_note.txt` (model chosen, genomes left out), and the alignment
+- **`mags/genes/`**: Prodigal proteins and GFF of every MAG
+- **`mags/amrfinderplus/`**: AMRFinderPlus results per MAG
+- **`mags/dbcan/`**: CAZymes per MAG (with `--run_dbcan`)
+
+## Resistance genes and mobile elements on all contigs
+
+*Subworkflow `CONTIG_ANNOTATION`.*
+
+- **`contig_args/diamond/`**: raw DIAMOND hits against CARD, per sample. The summary table `card_hits.tsv` adds where each hit is.
 - **`mobile_elements/genomad/`**: plasmid and virus summaries per sample
-- **`multiqc/multiqc_report.html`**
-  - FastQC at all three stages, Trimmomatic, metaQUAST, bowtie2
-  - per-sample summary, MAGs per sample, contig-level ARG locations
-  - **Software versions**: every tool, per step
-- **`pipeline_info/`**
-  - `software_versions.yml`
-  - Nextflow report, timeline, trace and DAG
+
+## Pipeline information
+
+- **`pipeline_info/software_versions.yml`**: every tool version, per step, and the CheckM2, GTDB, AMRFinderPlus and CARD releases
+- **`pipeline_info/report.html`, `timeline.html`, `trace.tsv`, `dag.html`**: Nextflow's execution report, timeline, per-task trace (CPU, memory, time) and the workflow graph

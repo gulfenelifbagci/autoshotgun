@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Module clean-up
+
+- Removed the `stub:` blocks of MAG_FILTER, SUMMARY and SOFTWARE_VERSIONS. They were character-for-character copies of their `script:` blocks; Nextflow runs the script block under `-stub` when a process defines no stub, so the stub run still checks these three steps and still writes their tables.
+- Removed 19 `emit:` labels that no subworkflow reads. The output declarations stay, so every file is still published; only the unused channel names are gone.
+- `bin/summarize.py`: the two DIAMOND columns the summary does not use are now named `_qlen` and `_bits`, with a comment saying they stay in the published output for the user.
+- `.gitignore`: also ignore Nextflow report files written outside `--outdir` (`trace*.tsv`, `timeline*.html`, `report*.html`, `dag*.html`), so a run started with `-with-trace` in the repo folder leaves nothing behind.
+- `docs/methods.md`: corrected the contig-length note. 1,500 bp is the shortest contig MetaBAT2 accepts, not its recommendation; its default is 2,500 bp. The entry now also says that 2,000 bp has not been compared against 1,500 bp on our data.
+
+Verified: `nextflow lint` passes and `-profile test_stub -stub` gives the same output files and byte-identical summary tables as before, for the full run and with `--skip_assembly`, `--binning_coverage single` and without the CheckM2/CARD databases.
+
+### Repository layout and documentation
+
+- `main.nf` is split into an entry script, `workflows/autoshotgun.nf` and six subworkflows in `subworkflows/local/` (read_preparation, read_profiling, assembly, binning, mag_analysis, contig_annotation); the samplesheet functions are in `subworkflows/local/utils_autoshotgun.nf`. **Results do not change:** the stub run gives the same output files, summary tables and software versions, and every task the same CPU, memory and time, as before (also with `--skip_assembly`, `--binning_coverage single` and without CheckM2/CARD). Task names in the log and in `versions.yml` now carry the subworkflow (`AUTOSHOTGUN:MAG_ANALYSIS:CHECKM2`); `software_versions.yml` and the TRUBA job names use the short name as before. Runs started before this change cannot be continued with `-resume`.
+- README shortened to an overview; the details moved to `docs/`: `usage.md` (new), `methods.md` (settings and why, a methods paragraph, scope and limitations), `output.md` (by pipeline stage), `troubleshooting.md` (new), `resources.md` (new). References moved to `CITATIONS.md`.
+- `CONTRIBUTING.md` (layout, adding a step, tests), GitHub issue and pull request templates.
+
+### Other changes
+
 Tested on TRUBA: `-profile test,truba,singularity` runs to the end (16 min).
 
 - TRUBA: SLURM job names contain only letters, digits and `_ . -` (TRUBA's sbatch refused names like `nf-PREPARE_READS_(T2)`).

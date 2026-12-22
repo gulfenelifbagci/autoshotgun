@@ -13,7 +13,7 @@ process METABAT2 {
 
     output:
     tuple val(meta), path("${meta.id}_metabat2.tsv"), emit: contig2bin   // contig <tab> bin (may be empty)
-    path "${meta.id}_metabat2.log"                  , emit: log
+    path "${meta.id}_metabat2.log"
     path 'versions.yml'                             , emit: versions
 
     script:
