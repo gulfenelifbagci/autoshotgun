@@ -25,7 +25,7 @@
 - Fixed: `--truba_queue hamsi` (and `orfoz`, `barbun`) did not work: these queues refuse Nextflow's `-c N`; jobs now ask `-N 1 --ntasks-per-node=N --cpus-per-task=1`.
 - Fixed: time limits no longer depend on `resourceLimits` trimming 8–24 h label requests down to 4 h without an error; every job's time is set explicitly.
 - metaSPAdes no longer retries six times on `debug`: an attempt stopped at 4 h goes to a long queue and continues from its checkpoint (a single SPAdes stage longer than 4 h looped on `debug`).
-- `executor.queueSize` 4 → 12, so a long-queue job waiting to start does not hold back `debug` jobs.
+- `executor.queueSize` 4 → 40 and `submitRateLimit` 10 → 30 per minute, within TRUBA's limits (100 submitted jobs per user, 40 running per user on `debug` and `barbun`). At the start of a run the pipeline reads the limit (`sacctmgr`) and the user's jobs (`squeue`) and warns if the run could reach it.
 - New parameters `--truba_escalate`, `--truba_long_queues`, `--truba_queue_shapes`; with `-profile truba` the job limits are 112 cores, 243 GB, 72 h.
 - `truba/run_on_debug.sh` finds Nextflow on the `PATH` (it assumed `/arf/scratch/$USER/bin`).
 - Test without TRUBA: `tests/truba/run_test.sh` (fake SLURM with TRUBA's rules).

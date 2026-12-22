@@ -35,6 +35,7 @@ workflow {
     } else {
         def samples = readSamplesheet(params.input)
         stepPlan()
+        TrubaQueue.checkLimits()    // -profile truba: warns if this run could reach TRUBA's limit on submitted jobs
         AUTOSHOTGUN(samples, sampleMetadata(params.input))
     }
 

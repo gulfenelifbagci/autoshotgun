@@ -16,6 +16,7 @@ REPO=$PWD
 T=${TMPDIR:-/tmp}/autoshotgun_truba_test
 rm -rf "$T" && mkdir -p "$T/bin" "$T/scratch"
 for c in sbatch squeue scancel sacct; do ln -s "$REPO/tests/truba/fake_slurm.py" "$T/bin/$c"; done
+ln -s "$REPO/tests/truba/fake_sacctmgr.sh" "$T/bin/sacctmgr"
 chmod +x "$REPO/tests/truba/fake_slurm.py"
 
 export PATH="$T/bin:$PATH"
@@ -52,6 +53,7 @@ check "C: sent to orfoz with 112 cores"        "awk -F'\t' '\$2==\"METASPADES\" 
 check "A: FILTER_CONTIGS stayed on debug"      "awk -F'\t' '\$2==\"FILTER_CONTIGS\" && \$3==\"A\" && \$5==\"debug\"' $R/truba_queue_report.tsv | grep -q ."
 check "debug jobs never ask more than 4 h"     "! grep '\"partition\": \"debug\"' $FAKE_STATE/calls.log | grep -v test_only | grep -q '\"time\": \\([5-9]\\|[1-9][0-9]\\)'"
 check "long jobs never use -c N"               "! grep -E '\"partition\": \"(barbun|hamsi|orfoz)\"' $FAKE_STATE/calls.log | grep -v test_only | grep -q '\"cpus_per_task\": [2-9]'"
+check "no submit-limit warning (limit 100, 40 at once)" "! grep -q 'allows 100 submitted jobs' run1.log"
 check "report printed at the end of the run"   "grep -q 'TRUBA queues:' run1.log"
 check "both runs report the same tasks"        "[ \$(wc -l < report_run1.tsv) -eq \$(wc -l < $R/truba_queue_report.tsv) ]"
 check "resume took every task from the cache"  "[ -z \"\$(awk -F'\t' 'NR>1 && \$7!=\"CACHED\" && \$4 !~ /SOFTWARE_VERSIONS|MULTIQC/' $R/trace.tsv)\" ]"   # these two always run again

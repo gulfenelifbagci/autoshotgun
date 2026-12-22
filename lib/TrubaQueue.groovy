@@ -109,6 +109,35 @@ class TrubaQueue {
         }
     }
 
+    /**
+     * Called at the start of the run (main.nf): reads TRUBA's job limits (sacctmgr) and the jobs the user already has
+     * (squeue), and warns when this run could reach the limit on submitted jobs. sbatch refuses a job above that limit,
+     * which Nextflow counts as a failed task. Prints nothing when the limits cannot be read.
+     */
+    static void checkLimits() {
+        String profile = nextflow.Global.session?.workflowMetadata?.profile ?: ''
+        if (!profile.tokenize(',').contains('truba')) return
+        try {
+            int queueSize = (nextflow.Global.session?.config?.executor?.queueSize ?: 0) as int
+            Integer maxSubmit = null
+            Map q = run(['sacctmgr', '-n', '-P', 'show', 'qos', 'normal', 'format=Name,MaxSubmitPU'])
+            def m = ((q.out ?: '') as String) =~ /(?m)^normal\|(\d+)/
+            if (q.code == 0 && m.find()) maxSubmit = m.group(1) as int
+            if (!maxSubmit || !queueSize) return
+            String user = System.getenv('USER') ?: ''
+            Map sq = run(['squeue', '-h', '-u', user, '-o', '%i'])
+            int already = sq.code == 0 ? ((sq.out ?: '') as String).readLines().count { it.trim() } as int : 0
+            int room = maxSubmit - already
+            if (queueSize + 5 > room)
+                log.warn("TRUBA allows ${maxSubmit} submitted jobs per user; you already have ${already} (squeue), and this run may submit up to ${queueSize} more. " +
+                         "Jobs above the limit are refused and the run may stop: wait for other jobs to end, or run with -c a config that sets executor.queueSize = ${Math.max(1, room - 5)}.")
+            else
+                log.debug("TrubaQueue: submit limit ${maxSubmit}, already ${already}, queueSize ${queueSize}: fine")
+        } catch (Throwable e) {
+            log.debug("TrubaQueue: limits not checked (${e.message})")
+        }
+    }
+
     /** Called at the end of the run (main.nf): writes the report and prints a summary. */
     static void onComplete() {
         String profile = nextflow.Global.session?.workflowMetadata?.profile ?: ''
