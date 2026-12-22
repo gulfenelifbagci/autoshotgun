@@ -106,7 +106,9 @@ A missing database skips its step. Download commands: [databases.md](databases.m
 |---|---|---|
 | `--max_cpus`, `--max_memory` | the machine running Nextflow | upper limit for one task; a larger request is reduced to the limit |
 | `--max_time` | `72.h` | upper time limit for one task |
-| `--truba_queue` | `debug` | TRUBA queue, with `-profile truba` |
+| `--truba_queue` | `debug` | first TRUBA queue of every step, with `-profile truba`; a step that does not fit is moved to a longer queue ([truba.md](truba.md#4-queues-a-step-that-does-not-fit-on-debug)) |
+| `--truba_escalate` | `true` | move a step that SLURM stopped on `debug` (time or memory) to the long queue that starts it first |
+| `--truba_long_queues` | `barbun,orfoz,hamsi` | queues compared with `sbatch --test-only` |
 
 ### Fixed analysis settings
 

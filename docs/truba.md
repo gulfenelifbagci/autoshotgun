@@ -107,15 +107,12 @@ tail -f autoshotgun_nf_*.log     # Nextflow's output, one log file per round
 
 No `screen` is needed: everything is a SLURM job. To stop the whole run, cancel the next round first, then the running round: `scancel -n autoshotgun_nf`.
 
-**Steps longer than 4 h.** Every tool job on `debug` also has the 4 h limit:
-- **metaSPAdes continues where it stopped.** Its working folder is kept in `work/spades_checkpoints/<sample>`. The next attempt continues from SPAdes' last checkpoint (`--restart-from last`) instead of starting over. On `debug` it gets up to 6 retries, so up to 28 h in 4 h pieces. One SPAdes stage must still fit in 4 h; for very deep samples use `--truba_queue hamsi`.
-- **Other steps cannot continue part-way.** A step stopped at 4 h fails, and the error says so (exit status 140). On our data every other step takes well under 4 h with 56 cores. If one does not, run with `--truba_queue hamsi`.
-- **Steps running when a round ends** are stopped, and run again in the next round.
+**Steps longer than 4 h.** Every tool job on `debug` also has the 4 h limit. A step that does not fit is moved to a longer queue by itself: see [section 4](#4-queues-a-step-that-does-not-fit-on-debug). Steps running when a round ends are stopped, and run again in the next round.
 
 **Limits of the chain:**
 - **Round limit:** at most 12 rounds (48 h) by default, so a run that never finishes cannot loop forever. Change it with `sbatch --export=ALL,AUTOSHOTGUN_MAX_ROUNDS=20 truba/run_on_debug.sh ...`.
 - **Cores:** the Nextflow job takes 1 core. With 4 tool jobs of 56 cores, that is 225 cores, one over the 224-core `debug` limit, so the 4th tool job waits until another ends.
-- **Not yet tested on TRUBA:** the chain was tested locally with a simulated SLURM. It needs compute nodes to be allowed to run `sbatch`. If they are not, the first round's log says "could not submit the next round". Then use `screen` instead.
+- **Compute nodes can run `sbatch`** on TRUBA (December 2026: a chain of database-download jobs built the same way ran there). If a round's log says "could not submit the next round", use `screen` instead.
 
 ## 3. When something goes wrong
 
@@ -132,17 +129,57 @@ No `screen` is needed: everything is a SLURM job. To stop the whole run, cancel 
       ServerAliveCountMax 5
   ```
 
-## 4. Queues and resources (set by `-profile truba`)
+## 4. Queues: a step that does not fit on debug
 
-| | `debug` (default) | `hamsi` (`--truba_queue hamsi`) |
+`-profile truba` starts every step on `debug`, which starts at once but stops a job after 4 h. Most steps fit. When one does not, the pipeline moves that step, and only that step, to a longer queue:
+
+1. **It checks the job.** A failed `debug` job counts as "debug was too small" only when SLURM itself says so: the line `CANCELLED ... DUE TO TIME LIMIT` or an `oom_kill` line in the job log (`.command.log`), or the state `TIMEOUT` / `OUT_OF_MEMORY` in `sacct`, or exit status 140 after the job ran its whole time limit. Any other failure is an ordinary error: it is tried once more on `debug`, as before.
+2. **It compares the long queues.** It asks `sbatch --test-only` when a job of the right shape would start on each queue in `--truba_long_queues` (default `barbun,orfoz,hamsi`). The shape is what each queue requires: 20 cores per job on `barbun`, 56 on `hamsi`, 56 or 112 on `orfoz`, with the step's memory per core under the queue's limit, and the time it needs (below).
+3. **It sends the step again**, to the queue with the earliest estimated start. A queue that cannot give the memory is skipped; a queue that refuses the shape is skipped. If SLURM gives no estimate at all, the first queue that fits is used.
+
+| what stopped it on debug | next attempt |
+|---|---|
+| the 4 h limit | a long queue; time: at least 24 h, and at least 3 × the work done on debug (4 h × 56 cores) at the new core count (34 h on `barbun`'s 20 cores) |
+| memory, and debug can give twice as much (up to 56 × 2170 MB = 121 GB) | `debug` again, with twice the memory (more cores) |
+| memory, more than debug can give | a long queue with twice the memory (220 GB fits only `orfoz` with 112 cores) |
+| the time limit of a long queue | the same comparison, with twice the time (at most 72 h) |
+
+**metaSPAdes** keeps its working folder in `work/spades_checkpoints/<sample>`, so the attempt on the long queue continues from the checkpoint the `debug` attempt left instead of starting over.
+
+**`-resume` remembers.** A step that proved too small for `debug` skips `debug` when the same run is continued with `-resume` (also in the next round of `truba/run_on_debug.sh`), and goes straight to the queue that would start it first then. Changing the queue does not change Nextflow's task cache: finished steps stay finished.
+
+**The report.** `pipeline_info/truba_queue_report.md` (and `.tsv`) says, for each sample, which steps fitted on `debug`, which did not, the evidence from SLURM, the start estimate of each queue, the queue chosen, and how long the job then waited and ran. It is rewritten after each decision and at the end of the run, and the end of the run prints a one-line summary:
+
+```
+TRUBA queues: 84 tasks fitted on debug, 2 needed a longer queue (METASPADES B -> barbun, METASPADES C -> orfoz).
+```
+
+Each decision is also printed when it is made (`WARN: [METASPADES BYH2] attempt 1 on debug stopped by the time limit ...`), and kept in `pipeline_info/truba_queue/`. Nextflow's own summary line counts the stopped `debug` attempts as failed (`failed=2`) although the run succeeded.
+
+**SLURM's estimates are pessimistic.** They assume every running job uses its whole time limit, so a job usually starts earlier than estimated. They are used to compare queues, not as a promise. In December 2026, `barbun` (20 cores) gave the earliest start by days: a 56-core job waits for a whole free node on `hamsi` or `orfoz`.
+
+**Settings:**
+
+| parameter | default | |
 |---|---|---|
-| time limit | 4 h | 3 days (`conf/truba.config` asks for 24 h, doubled on a retry) |
-| cores per job | 56 for every multi-core step, 1 for small steps | 56 (hamsi requires it) |
-| memory | 110 GB per 56-core job (2011 MB per CPU, under the 2170 MB limit) | the same |
-| jobs at once | 4, which is TRUBA's 224-core user limit | 4 |
-| use for | the test; real data with `truba/run_on_debug.sh` (starts at once) | real data when a step needs more than 4 h (one SPAdes stage, a very deep sample); waits in the queue longer |
+| `--truba_queue` | `debug` | `barbun`, `hamsi` or `orfoz`: every step on that queue (24 h, doubled on a retry), no comparison |
+| `--truba_escalate` | `true` | `false`: a step that does not fit on `debug` stops the run, as in earlier versions |
+| `--truba_long_queues` | `barbun,orfoz,hamsi` | the queues compared |
+| `--truba_queue_shapes` | `barbun:20:9500,hamsi:56:3400,orfoz:56:2170,orfoz:112:2170` | queue : cores per job : most memory per core (MB); the smallest shape that fits is used |
+
+Do not lower `--max_cpus`, `--max_memory` or `--max_time` with `-profile truba`: they are the upper limits of one job (112 cores, 243 GB, 72 h), and a lower value would cut a long-queue request back without an error.
+
+## 5. Resources per job (set by `-profile truba`)
+
+| | on `debug` | on a long queue |
+|---|---|---|
+| time limit | 4 h | 24–72 h (see above) |
+| cores per job | 56 for every multi-core step, 1 for small steps | the queue's shape: 20 (`barbun`), 56 (`hamsi`), 56 or 112 (`orfoz`) |
+| memory | 110 GB per 56-core job (2011 MB per CPU, under the 2170 MB limit) | the same total, or twice after running out of memory |
+| request | `-c 56 --mem-per-cpu ...` | `-N 1 --ntasks-per-node=N --cpus-per-task=1 --mem-per-cpu ...`: the long queues refuse `-c N` |
 
 Other settings in `conf/truba.config`:
 - **Job names** contain only letters, digits and `_ . -`, because TRUBA's `sbatch` refuses `( ) [ ] { }`, spaces and Turkish letters.
-- **Memory** is sent per CPU (`--mem-per-cpu`), because TRUBA limits memory per CPU. GTDB-Tk is the exception: it asks for `--mem=170G` per node, which runs on `debug` although it is more than 2170 MB per CPU.
-- **No retry after the 4 h limit** on `debug` (exit 140): the same limit would stop the retry too. metaSPAdes is the exception: it retries from its checkpoint.
+- **Memory** is sent per CPU (`--mem-per-cpu`), because TRUBA limits memory per CPU. GTDB-Tk is the exception on `debug`: it asks for `--mem=170G` per node, which runs on `debug` although it is more than 2170 MB per CPU.
+- **Up to 12 jobs are submitted at once** (`executor.queueSize`). SLURM still runs at most 224 cores per user; the extra room keeps `debug` jobs going while a long-queue job waits to start.
+- **Testing the queue choice without TRUBA:** `bash tests/truba/run_test.sh` runs the stub pipeline on a fake SLURM that follows these rules (about 3 minutes).

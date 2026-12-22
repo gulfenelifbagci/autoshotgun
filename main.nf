@@ -37,4 +37,9 @@ workflow {
         stepPlan()
         AUTOSHOTGUN(samples, sampleMetadata(params.input))
     }
+
+    // -profile truba: which tasks fitted on debug and where the others went (pipeline_info/truba_queue_report.md)
+    workflow.onComplete {
+        TrubaQueue.onComplete()     // does nothing without -profile truba
+    }
 }

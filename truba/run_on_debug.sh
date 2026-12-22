@@ -8,8 +8,8 @@
 #   sbatch truba/run_on_debug.sh -profile truba,singularity --truba_queue debug --input samplesheet.csv ...
 #
 # Limits:
-#   - only Nextflow is chained: each tool job still has the 4 h limit, and a step is restarted, not continued;
-#     a step that needs more than 4 h (metaSPAdes on a deep sample) must run on hamsi (--truba_queue hamsi)
+#   - only Nextflow is chained: each tool job still has the 4 h limit; a step that does not fit is moved to a
+#     longer queue by -profile truba (docs/truba.md, section 4)
 #   - steps running at a round change are stopped and run again in the next round
 #   - AUTOSHOTGUN_MAX_ROUNDS (default 12 = 48 h) stops a chain that never finishes
 #
@@ -28,7 +28,9 @@ cd "${SLURM_SUBMIT_DIR:?submit this script with sbatch, from the autoshotgun fol
 SCRIPT="$SLURM_SUBMIT_DIR/truba/run_on_debug.sh"
 
 module load lib/java/jdk-17 2>/dev/null
-export PATH=/arf/scratch/$USER/bin:$PATH
+# Nextflow: from the PATH of the shell that submitted this job (sbatch passes it on), else the folder docs/truba.md suggests
+command -v nextflow >/dev/null 2>&1 || export PATH=/arf/scratch/$USER/bin:$PATH
+command -v nextflow >/dev/null 2>&1 || { echo "nextflow not found: put it on the PATH before sbatch (see docs/truba.md)"; exit 1; }
 export NXF_VER=${NXF_VER:-26.10.7}
 export NXF_OPTS=${NXF_OPTS:--Xms512m -Xmx1400m}   # fits the 2000 MB this job asks for
 export NXF_ANSI_LOG=false

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### TRUBA: a step that does not fit on debug moves to a longer queue by itself
+
+- `-profile truba` starts every step on `debug`. When SLURM shows that `debug` stopped a step (time-limit or out-of-memory line in the job log, `sacct` state, or exit 140 after the whole time limit), the step is sent once more to the long queue that `sbatch --test-only` says would start it first (`barbun`, `orfoz`, `hamsi`), in the job shape that queue requires and with enough time and memory. Out of memory that `debug` can still cover stays on `debug` with twice the memory. Any other error is retried once, as before. `lib/TrubaQueue.groovy`, `conf/truba.config`.
+- Report per sample: `pipeline_info/truba_queue_report.md` and `.tsv` (which steps fitted on debug, the evidence, the queues compared, the queue chosen, wait and run time), plus a summary line at the end of the run.
+- `-resume` remembers a step that proved too small for `debug` and sends it straight to a long queue.
+- Fixed: `--truba_queue hamsi` (and `orfoz`, `barbun`) did not work: these queues refuse Nextflow's `-c N`; jobs now ask `-N 1 --ntasks-per-node=N --cpus-per-task=1`.
+- Fixed: time limits no longer depend on `resourceLimits` trimming 8–24 h label requests down to 4 h without an error; every job's time is set explicitly.
+- metaSPAdes no longer retries six times on `debug`: an attempt stopped at 4 h goes to a long queue and continues from its checkpoint (a single SPAdes stage longer than 4 h looped on `debug`).
+- `executor.queueSize` 4 → 12, so a long-queue job waiting to start does not hold back `debug` jobs.
+- New parameters `--truba_escalate`, `--truba_long_queues`, `--truba_queue_shapes`; with `-profile truba` the job limits are 112 cores, 243 GB, 72 h.
+- `truba/run_on_debug.sh` finds Nextflow on the `PATH` (it assumed `/arf/scratch/$USER/bin`).
+- Test without TRUBA: `tests/truba/run_test.sh` (fake SLURM with TRUBA's rules).
+
+Not yet run on TRUBA itself. Tested locally with Nextflow 26.10.7 and 25.10.4 on the stub pipeline and a fake SLURM: time limit → `barbun`, out of memory beyond debug → `orfoz` 112 cores, out of memory within debug → `debug`, ordinary error and exit 140 without SLURM evidence → no move, a run stopped and resumed → `debug` skipped, long-queue time limit → twice the time, `--truba_escalate false`, no estimates from `sbatch`, `--truba_queue hamsi`.
+
 ### Module clean-up
 
 - Removed the `stub:` blocks of MAG_FILTER, SUMMARY and SOFTWARE_VERSIONS. They were character-for-character copies of their `script:` blocks; Nextflow runs the script block under `-stub` when a process defines no stub, so the stub run still checks these three steps and still writes their tables.

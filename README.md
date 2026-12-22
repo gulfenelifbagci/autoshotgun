@@ -78,6 +78,7 @@ assets/                      example samplesheet and parameter file, MultiQC con
 docs/                        documentation
 tests/                       test data (real tools) and stub data (wiring only)
 truba/                       helper script for long runs on TRUBA
+lib/                         TRUBA queue choice for -profile truba (lib/TrubaQueue.groovy)
 ```
 
 Details in [CONTRIBUTING.md](CONTRIBUTING.md).
