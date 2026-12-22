@@ -41,9 +41,9 @@ class TrubaQueue {
     static final int    DEBUG_MEM_PER_CPU = 2170     // MB; debug runs on orfoz nodes
     static final int    LONG_MAX_HOURS = 72          // barbun, hamsi, orfoz: 3 days
     // time asked on a long queue after a debug time limit: at least MIN_LONG_HOURS, and at least TIME_FACTOR times
-    // the work done on debug (hours x cores), converted to the new core count
+    // the work done on debug (hours x cores), converted to the new core count (barbun, 20 cores: 2 x 4 h x 56 / 20 = 22 h -> 24 h)
     static final int    MIN_LONG_HOURS = 24
-    static final int    TIME_FACTOR = 3
+    static final int    TIME_FACTOR = 2           // BYH2 (Dec 2026): debug 2 x 4 h, then 7.6 h on barbun from the checkpoint
     static final int    PROBE_TIMEOUT_MS = 60_000
     static final int    MAX_ATTEMPTS = 4             // = maxRetries 3 in conf/truba.config
 

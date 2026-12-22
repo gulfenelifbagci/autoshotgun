@@ -139,7 +139,7 @@ No `screen` is needed: everything is a SLURM job. To stop the whole run, cancel 
 
 | what stopped it on debug | next attempt |
 |---|---|
-| the 4 h limit | a long queue; time: at least 24 h, and at least 3 × the work done on debug (4 h × 56 cores) at the new core count (34 h on `barbun`'s 20 cores) |
+| the 4 h limit | a long queue; time: at least 24 h, and at least 2 × the work done on debug (4 h × 56 cores) at the new core count (22 h on `barbun`'s 20 cores, so 24 h). In Özlem's run, BYH2 needed 7.6 h on `barbun` after two `debug` attempts. |
 | memory, and debug can give twice as much (up to 56 × 2170 MB = 121 GB) | `debug` again, with twice the memory (more cores) |
 | memory, more than debug can give | a long queue with twice the memory (220 GB fits only `orfoz` with 112 cores) |
 | the time limit of a long queue | the same comparison, with twice the time (at most 72 h) |
@@ -174,9 +174,11 @@ Do not lower `--max_cpus`, `--max_memory` or `--max_time` with `-profile truba`:
 | | on `debug` | on a long queue |
 |---|---|---|
 | time limit | 4 h | 24–72 h (see above) |
-| cores per job | 56 for every multi-core step, 1 for small steps | the queue's shape: 20 (`barbun`), 56 (`hamsi`), 56 or 112 (`orfoz`) |
-| memory | 110 GB per 56-core job (2011 MB per CPU, under the 2170 MB limit) | the same total, or twice after running out of memory |
+| cores per job | what the step keeps busy (table in `conf/truba.config`, `ext.truba`): 4 for FastQC and Trimmomatic, 24 for geNomad, 48 for HUMAnN, 56 for metaSPAdes, MetaPhlAn and Bowtie2, ... | the queue's shape: 20 (`barbun`), 56 (`hamsi`), 56 or 112 (`orfoz`) |
+| memory | about 1.5–2 × the step's peak, at most cores × 2170 MB | the same total, or twice after running out of memory |
 | request | `-c 56 --mem-per-cpu ...` | `-N 1 --ntasks-per-node=N --cpus-per-task=1 --mem-per-cpu ...`: the long queues refuse `-c N` |
+
+**Why not 56 cores for everything.** TRUBA checks how busy each job keeps the cores it asked for, warns when a job stays far below, and can lower the user's core allowance. In Özlem's run (December 2026, 14 samples) every multi-core step asked for 56 cores: Trimmomatic kept 2.6 busy, FastQC 2, GTDB-Tk's classification 1, and the whole run used 42 % of the 5,325 core-hours it asked for. The job sizes in `conf/truba.config` come from that run's trace; `pipeline_info/run_performance.html` shows the same numbers for every new run, so the table can be adjusted.
 
 Other settings in `conf/truba.config`:
 - **Job names** contain only letters, digits and `_ . -`, because TRUBA's `sbatch` refuses `( ) [ ] { }`, spaces and Turkish letters.

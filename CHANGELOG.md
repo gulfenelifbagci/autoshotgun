@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### End-of-run reports
+
+- `summary/results_overview.{html,md}`: the results in short tables (reads and assembly per sample, MAGs by tier and phylum, species clusters and abundance, resistance genes on contigs and in MAGs, plasmids and viruses, CAZymes, read-based profiles), each followed by the files with the details.
+- `pipeline_info/run_performance.{html,md}`: wall time, core-hours asked and used, CPU efficiency and peak memory per stage, step and sample; failed attempts; longest tasks; queue waits. Steps below 50 % CPU efficiency are marked. Both written by `lib/RunReport.groovy` from the trace and the summary tables, for every profile.
+- The trace now has the columns these reports read (`process`, `tag`, `attempt`, `queue`, `cpus`, `memory`, `start`, `complete`, ...).
+
+### TRUBA: job sizes from measured use
+
+- On `debug`, each step asks for the cores it keeps busy and the memory it needs (`ext.truba` in `conf/truba.config`), from Özlem's run (14 pigeon gut samples): e.g. FastQC and Trimmomatic 4 cores instead of 56, geNomad 24, HUMAnN 48. In that run the same tasks asked for 5,325 core-hours and used 2,221 (42 %); several steps were below 5 %, which TRUBA's efficiency check flags.
+- Time asked on a long queue after a `debug` time limit: at least 24 h and 2 × (was 3 ×) the work done on `debug` (BYH2 needed 7.6 h on `barbun` from its checkpoint).
+
 ### TRUBA: a step that does not fit on debug moves to a longer queue by itself
 
 - `-profile truba` starts every step on `debug`. When SLURM shows that `debug` stopped a step (time-limit or out-of-memory line in the job log, `sacct` state, or exit 140 after the whole time limit), the step is sent once more to the long queue that `sbatch --test-only` says would start it first (`barbun`, `orfoz`, `hamsi`), in the job shape that queue requires and with enough time and memory. Out of memory that `debug` can still cover stays on `debug` with twice the memory. Any other error is retried once, as before. `lib/TrubaQueue.groovy`, `conf/truba.config`.
