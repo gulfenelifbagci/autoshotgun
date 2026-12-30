@@ -24,11 +24,13 @@ workflow READ_PROFILING {
     def ch_versions = channel.empty()
 
     METAPHLAN(ch_clean, dbOrNull(params.metaphlan_db))
-    METAPHLAN_MERGE(METAPHLAN.out.profile.map { _m, p -> p }.collect())
+    // collect() hands the files over in the order the tasks finished, which differs between runs and would put the
+    // columns of the merged table in a different order each time. Sorting by sample name fixes the column order.
+    METAPHLAN_MERGE(METAPHLAN.out.profile.toSortedList { a, b -> a[0].id <=> b[0].id }.map { l -> l.collect { x -> x[1] } })
     ch_versions = ch_versions.mix(METAPHLAN.out.versions, METAPHLAN_MERGE.out.versions)
     if (params.humann_nucleotide_db && params.humann_protein_db && !params.skip_humann) {
         HUMANN(ch_clean.join(METAPHLAN.out.profile), dbOrNull(params.humann_nucleotide_db), dbOrNull(params.humann_protein_db))
-        HUMANN_JOIN(HUMANN.out.tables.map { _m, t -> t }.flatten().collect(),
+        HUMANN_JOIN(HUMANN.out.tables.toSortedList { a, b -> a[0].id <=> b[0].id }.map { l -> l.collect { x -> x[1] }.flatten() },
                     params.humann_utility_db ? dbOrNull(params.humann_utility_db) : no_file)
         ch_versions = ch_versions.mix(HUMANN.out.versions, HUMANN_JOIN.out.versions)
     }
