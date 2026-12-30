@@ -30,6 +30,7 @@ process METAPHLAN {
     "${task.process}":
         metaphlan: \$(metaphlan --version 2>&1 | awk '{print \$3}')
         metaphlan_database: ${params.metaphlan_index}
+        metaphlan_db: \$(db_version.sh ${db})
     END_VERSIONS
     """
 

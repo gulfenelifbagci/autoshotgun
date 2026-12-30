@@ -30,6 +30,7 @@ process GTDBTK_ALIGN {
     cat <<END_VERSIONS > versions.yml
     "${task.process}":
         gtdbtk: \$(gtdbtk --version 2>&1 | grep -oE 'version [0-9.]+' | head -1 | sed 's/version //')
+        gtdbtk_db: \$(db_version.sh ${db})
     END_VERSIONS
     """
 

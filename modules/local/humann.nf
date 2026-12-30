@@ -39,6 +39,8 @@ process HUMANN {
     "${task.process}":
         humann: \$(humann --version 2>&1 | grep -oE 'v[0-9]+([.][0-9]+)+' | head -1 | sed 's/v//')
         diamond: \$(diamond --version 2>&1 | grep -oE '[0-9]+([.][0-9]+)+' | head -1)
+        humann_chocophlan: \$(db_version.sh ${nucleotide_db})
+        humann_uniref: \$(db_version.sh ${protein_db})
     END_VERSIONS
     """
 

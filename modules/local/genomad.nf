@@ -36,6 +36,7 @@ process GENOMAD {
     cat <<END_VERSIONS > versions.yml
     "${task.process}":
         genomad: \$(genomad --version 2>&1 | grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' | head -1)
+        genomad_db: \$(db_version.sh ${db})
     END_VERSIONS
     """
 
