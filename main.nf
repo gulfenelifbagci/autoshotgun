@@ -36,7 +36,7 @@ workflow {
     } else {
         checkStudy()
         def samples = readSamplesheet(params.input)
-        RunReport.writeRunInfo(params.input)
+        nextflow.Global.session.classLoader.loadClass('RunReport').writeRunInfo(params.input)
         stepPlan()
         // lib/ classes are loaded by name: `nextflow lint` in 25.10 does not know them and reports "not defined"
         nextflow.Global.session.classLoader.loadClass('TrubaQueue').checkLimits()    // -profile truba: warns if this run could reach TRUBA's limit on submitted jobs
