@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Results always in the pipeline folder; every module can be switched off
+
+- New required parameter `--study`. Results always go to `results/<study>/` in the pipeline folder, wherever the input data are and whichever folder Nextflow is started from; intermediate files to `work/` there. `--outdir` is gone: a run that gives it stops with a message. Each study keeps its own folder; the same name again replaces its files (`-resume` continues it).
+- Each launch writes `pipeline_info/run_info/<date>_<run>/` in its results: the command, every parameter, the samplesheet and the pipeline commit (with any local changes).
+- Warnings at the start: Nextflow started outside the pipeline folder (`-resume` would not find the run), the pipeline folder in TRUBA's small home, a study folder that already holds a run.
+- New module switches, each with its database then not needed: `--skip_metaphlan`, `--skip_humann`, `--skip_mags`, `--skip_taxonomy`, `--skip_tree`, `--skip_resistome`, `--skip_mobile_elements` (with the existing `--skip_host_removal`, `--skip_assembly`, `--run_dbcan`). The step plan at the start names the switch that skipped each module.
+- Test profiles use `--study test` and `test_stub` (results in `results/test/`, `results/test_stub/`).
+
 ### End-of-run reports
 
 - `summary/results_overview.{html,md}`: the results in short tables (reads and assembly per sample, MAGs by tier and phylum, species clusters and abundance, resistance genes on contigs and in MAGs, plasmids and viruses, CAZymes, read-based profiles), each followed by the files with the details.

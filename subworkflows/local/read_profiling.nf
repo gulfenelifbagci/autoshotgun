@@ -26,7 +26,7 @@ workflow READ_PROFILING {
     METAPHLAN(ch_clean, dbOrNull(params.metaphlan_db))
     METAPHLAN_MERGE(METAPHLAN.out.profile.map { _m, p -> p }.collect())
     ch_versions = ch_versions.mix(METAPHLAN.out.versions, METAPHLAN_MERGE.out.versions)
-    if (params.humann_nucleotide_db && params.humann_protein_db) {
+    if (params.humann_nucleotide_db && params.humann_protein_db && !params.skip_humann) {
         HUMANN(ch_clean.join(METAPHLAN.out.profile), dbOrNull(params.humann_nucleotide_db), dbOrNull(params.humann_protein_db))
         HUMANN_JOIN(HUMANN.out.tables.map { _m, t -> t }.flatten().collect(),
                     params.humann_utility_db ? dbOrNull(params.humann_utility_db) : no_file)

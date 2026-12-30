@@ -44,7 +44,7 @@ workflow AUTOSHOTGUN {
     ch_summary = ch_summary.mix(READ_PREPARATION.out.summary)
 
     // ---------------------------------------------------------------- read-based profiles
-    if (params.metaphlan_db) {
+    if (params.metaphlan_db && !params.skip_metaphlan) {
         READ_PROFILING(ch_clean, no_file)
         ch_versions = ch_versions.mix(READ_PROFILING.out.versions)
     }
@@ -52,16 +52,22 @@ workflow AUTOSHOTGUN {
     // ---------------------------------------------------------------- assembly, binning, MAGs, contigs
     if (!params.skip_assembly) {
         ASSEMBLY(ch_clean)
-        BINNING(ASSEMBLY.out.contigs, ch_clean, samples.size())
-        ch_versions = ch_versions.mix(ASSEMBLY.out.versions, BINNING.out.versions)
-        ch_mqc = ch_mqc.mix(ASSEMBLY.out.mqc, BINNING.out.mqc)
-        ch_summary = ch_summary.mix(ASSEMBLY.out.summary, BINNING.out.summary)
+        ch_versions = ch_versions.mix(ASSEMBLY.out.versions)
+        ch_mqc = ch_mqc.mix(ASSEMBLY.out.mqc)
+        ch_summary = ch_summary.mix(ASSEMBLY.out.summary)
 
-        if (params.checkm2_db) {
-            MAG_ANALYSIS(BINNING.out.bins, ch_clean, no_file)
-            ch_versions = ch_versions.mix(MAG_ANALYSIS.out.versions)
-            ch_mqc = ch_mqc.mix(MAG_ANALYSIS.out.mqc)
-            ch_summary = ch_summary.mix(MAG_ANALYSIS.out.summary)
+        if (!params.skip_mags) {
+            BINNING(ASSEMBLY.out.contigs, ch_clean, samples.size())
+            ch_versions = ch_versions.mix(BINNING.out.versions)
+            ch_mqc = ch_mqc.mix(BINNING.out.mqc)
+            ch_summary = ch_summary.mix(BINNING.out.summary)
+
+            if (params.checkm2_db) {
+                MAG_ANALYSIS(BINNING.out.bins, ch_clean, no_file)
+                ch_versions = ch_versions.mix(MAG_ANALYSIS.out.versions)
+                ch_mqc = ch_mqc.mix(MAG_ANALYSIS.out.mqc)
+                ch_summary = ch_summary.mix(MAG_ANALYSIS.out.summary)
+            }
         }
 
         CONTIG_ANNOTATION(ASSEMBLY.out.contigs_all)

@@ -29,7 +29,55 @@ class RunReport {
             ASSEMBLY: 'Assembly', BINNING: 'Binning', MAG_ANALYSIS: 'MAG analysis', CONTIG_ANNOTATION: 'Contig annotation',
             REPORTING: 'Summary and reports']
 
+    /**
+     * At the start of a run: a record of how it was started, in pipeline_info/run_info/<date>_<run name>/, so a results
+     * folder says what produced it: the command, every parameter, the samplesheet, the pipeline commit.
+     */
+    static void writeRunInfo(def input) {
+        try {
+            def session = nextflow.Global.session
+            def wf = session?.workflowMetadata
+            String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern('yyyy-MM-dd_HHmm'))
+            Path dir = outdir().resolve("pipeline_info/run_info/${stamp}_${wf?.runName ?: 'run'}")
+            Files.createDirectories(dir)
+            Files.write(dir.resolve('command.txt'), ((wf?.commandLine ?: '') + '\n').getBytes('UTF-8'))
+            Map p = new TreeMap(session?.params ?: [:])
+            Files.write(dir.resolve('params.json'), groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(p.collectEntries { k, v -> [k, v?.toString()] })).getBytes('UTF-8'))
+            Path sheet = input ? Paths.get(input.toString()).toAbsolutePath() : null
+            if (sheet && Files.isRegularFile(sheet)) Files.copy(sheet, dir.resolve('samplesheet' + (sheet.fileName.toString().endsWith('.tsv') ? '.tsv' : '.csv')), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            String projectDir = (session?.baseDir ?: Paths.get('.')).toString()
+            String commit = git(projectDir, ['rev-parse', 'HEAD'])
+            String branch = git(projectDir, ['rev-parse', '--abbrev-ref', 'HEAD'])
+            String dirty = git(projectDir, ['status', '--porcelain', '--untracked-files=no'])
+            Files.write(dir.resolve('pipeline.txt'), ([
+                "pipeline folder: ${projectDir}",
+                "version: ${wf?.manifest?.version ?: '-'}",
+                "git commit: ${commit ?: 'unknown (not a git clone)'}${branch ? " (${branch})" : ''}",
+                dirty ? "local changes (not committed):\n${dirty}" : 'local changes: none',
+                "Nextflow: ${wf?.nextflow?.version ?: '-'}",
+                "profile: ${wf?.profile ?: '-'}",
+                "started in: ${wf?.launchDir ?: '-'}",
+                "work folder: ${wf?.workDir ?: '-'}",
+                "resumed: ${wf?.resume ? 'yes' : 'no'}",
+            ].join('\n') + '\n').getBytes('UTF-8'))
+        } catch (Throwable e) {
+            log.warn("RunReport: run record not written (${e.class.simpleName}: ${e.message})")
+        }
+    }
+
+    private static String git(String dir, List<String> args) {
+        try {
+            Process p = new ProcessBuilder(['git', '-C', dir] + args).redirectErrorStream(true).start()
+            String out = p.inputStream.getText('UTF-8').trim()
+            return p.waitFor() == 0 ? out : null
+        } catch (Throwable ignored) { return null }
+    }
+
+    /** true once checkStudy() passed and the run record was written: only then do the end-of-run reports belong anywhere */
+    static boolean realRun() { Files.isDirectory(outdir().resolve('pipeline_info/run_info')) }
+
     static void onComplete() {
+        if (!realRun()) return      // --help, a samplesheet draft, or a run stopped by the --study checks
         def lines = []
         try { lines << "Run performance: ${writePerformance()}" } catch (Throwable e) { log.warn("RunReport: run performance report not written (${e.class.simpleName}: ${e.message})") }
         try { lines << "Results overview: ${writeResults()}" } catch (Throwable e) { log.warn("RunReport: results overview not written (${e.class.simpleName}: ${e.message})") }

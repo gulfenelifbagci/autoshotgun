@@ -31,20 +31,21 @@ export FAKE_MEMNEED="METASPADES-C=150,FILTER_CONTIGS-A=3"   # GB
 export NXF_ANSI_LOG=false
 NF=${NEXTFLOW:-nextflow}
 
+rm -rf "$REPO/results/truba_test"
 cd "$T/scratch"
 run() {
     "$NF" run "$REPO/main.nf" -profile test_stub,truba -stub -c "$REPO/tests/truba/harness.config" \
-        -w "$T/scratch/work" --outdir results_truba_test \
+        -w "$T/scratch/work" --study truba_test \
         --max_cpus 112 --max_memory 243.GB --max_time 72.h "$@"
 }
 echo "== first run"
 run > run1.log 2>&1 || { tail -40 run1.log; exit 1; }
-cp results_truba_test/pipeline_info/truba_queue_report.tsv report_run1.tsv
-cp results_truba_test/pipeline_info/trace.tsv trace_run1.tsv
+cp "$REPO/results/truba_test/pipeline_info/truba_queue_report.tsv" report_run1.tsv
+cp "$REPO/results/truba_test/pipeline_info/trace.tsv" trace_run1.tsv
 echo "== resumed run"
 run -resume > run2.log 2>&1 || { tail -40 run2.log; exit 1; }
 
-R=results_truba_test/pipeline_info
+R="$REPO/results/truba_test/pipeline_info"
 fail=0
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 check "report written"                         "[ -s $R/truba_queue_report.md ] && [ -s $R/truba_queue_report.tsv ]"
@@ -62,5 +63,5 @@ check "report printed at the end of the run"   "grep -q 'TRUBA queues:' run1.log
 check "both runs report the same tasks"        "[ \$(wc -l < report_run1.tsv) -eq \$(wc -l < $R/truba_queue_report.tsv) ]"
 check "resume took every task from the cache"  "[ -z \"\$(awk -F'\t' 'NR>1 && \$7!=\"CACHED\" && \$4 !~ /SOFTWARE_VERSIONS|MULTIQC/' $R/trace.tsv)\" ]"   # these two always run again
 echo
-echo "logs and report: $T/scratch ($R/truba_queue_report.md)"
+echo "logs: $T/scratch; report: $R/truba_queue_report.md"
 exit $fail

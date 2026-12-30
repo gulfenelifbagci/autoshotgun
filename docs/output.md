@@ -1,9 +1,9 @@
 # Output
 
-Everything is written to `--outdir` (default `results/`). Start with the [summary tables](#summary); the other folders hold the output of each step, in the order the pipeline runs them.
+Everything is written to `results/<study>/` in the pipeline folder (`--study`; README "Where results go"). Start with the [summary tables](#summary); the other folders hold the output of each step, in the order the pipeline runs them.
 
 ```
-results/
+results/<study>/
   summary/          the main tables: one row per MAG, species, gene or sample        ← start here
   multiqc/          multiqc_report.html: QC of every step, MAGs per sample, ARG locations, software versions
   reads/            read preparation: joined runs, trimming, host removal
@@ -14,7 +14,7 @@ results/
   mags/             HQ/MQ MAGs and everything computed on them
   contig_args/      CARD hits on all contigs
   mobile_elements/  geNomad plasmids and viruses
-  pipeline_info/    software versions, Nextflow reports, run_performance.html
+  pipeline_info/    software versions, Nextflow reports, run_performance.html; run_info/: how each launch was started
 ```
 
 Two reports are written at the end of every run, as HTML (open in a browser) and Markdown (readable with `less` on the cluster):

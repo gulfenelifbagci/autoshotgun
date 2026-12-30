@@ -46,7 +46,7 @@ workflow MAG_ANALYSIS {
     ch_summary = ch_summary.mix(MAG_FILTER.out.quality, ch_mags.flatten())
 
     def ch_gtdb = channel.value(no_file)
-    if (params.gtdbtk_db) {
+    if (params.gtdbtk_db && !params.skip_taxonomy) {
         GTDBTK_CLASSIFY(ch_mags, dbOrNull(params.gtdbtk_db))
         ch_gtdb = GTDBTK_CLASSIFY.out.summary.collect()
         ch_versions = ch_versions.mix(GTDBTK_CLASSIFY.out.versions)
@@ -59,7 +59,7 @@ workflow MAG_ANALYSIS {
     ch_versions = ch_versions.mix(DREP.out.versions, COVERM.out.versions)
     ch_summary = ch_summary.mix(DREP.out.clusters, DREP.out.winners, COVERM.out.tsv)
 
-    if (params.gtdbtk_db) {
+    if (params.gtdbtk_db && !params.skip_taxonomy && !params.skip_tree) {
         GTDBTK_ALIGN(ch_reps, dbOrNull(params.gtdbtk_db))
         IQTREE(GTDBTK_ALIGN.out.msa)
         ch_versions = ch_versions.mix(GTDBTK_ALIGN.out.versions, IQTREE.out.versions)
@@ -67,7 +67,7 @@ workflow MAG_ANALYSIS {
 
     PRODIGAL_MAGS(ch_mags)
     ch_versions = ch_versions.mix(PRODIGAL_MAGS.out.versions)
-    if (params.amrfinder_db) {
+    if (params.amrfinder_db && !params.skip_resistome) {
         AMRFINDER(ch_mags, PRODIGAL_MAGS.out.faa, PRODIGAL_MAGS.out.gff, ch_gtdb, dbOrNull(params.amrfinder_db))
         ch_versions = ch_versions.mix(AMRFINDER.out.versions)
         ch_summary = ch_summary.mix(AMRFINDER.out.tsv.flatten())

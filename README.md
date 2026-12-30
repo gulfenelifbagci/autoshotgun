@@ -52,9 +52,32 @@ nextflow run main.nf -profile singularity -params-file my_params.yaml -resume
 [`assets/params_example.yaml`](assets/params_example.yaml) is a parameter file with every database; copy it and change the paths.
 On TRUBA, follow [docs/truba.md](docs/truba.md).
 
+## Where results go
+
+Every run needs a study name: `--study guvercin`. The results **always** go to `results/<study>/` inside the pipeline folder, wherever the input data are and whichever folder Nextflow is started from. Intermediate files go to `work/` in the pipeline folder.
+
+```
+autoshotgun/                     this repository
+  main.nf, conf/, docs/ ...
+  results/
+    guvercin/                    --study guvercin
+      summary/  mags/  multiqc/ ...
+      pipeline_info/
+        run_info/<date>_<run>/   how this run was started: command, every parameter, the samplesheet, the pipeline commit
+    PRJEB19090/                  another study, kept apart
+  work/                          intermediate files of every run (-resume needs them)
+```
+
+- **Start Nextflow from the pipeline folder** (`cd autoshotgun`). `-resume` finds a run only when it is started from the same folder again; the pipeline warns otherwise.
+- **One study, one name.** Running the same `--study` again replaces its files (`-resume` continues it). A new analysis gets a new name.
+- `results/` and `work/` are ignored by git: `git pull` never touches them. `git clean -fdx` deletes them.
+- There is no `--outdir`: a run that gives one stops with a message. On TRUBA, clone the pipeline into `/arf/scratch/$USER` (the pipeline warns when it is in the small home folder).
+
 ## What you get at the end of a run
 
 Besides the tables in `summary/` and the MultiQC report, every run ends with two reports, as HTML (open in a browser) and Markdown (readable with `less` on a cluster). The pipeline writes them itself; the paths are printed when the run ends.
+
+All three are inside `results/<study>/`.
 
 | report | what it says |
 |---|---|
@@ -82,14 +105,14 @@ Every decision is printed when it is made (`WARN: [METASPADES BYH2] attempt 2 on
 
 ## Parameters
 
-Give them on the command line (`--outdir results`) or in a parameter file (`-params-file my_params.yaml`, see [`assets/params_example.yaml`](assets/params_example.yaml)). More detail: [docs/usage.md](docs/usage.md#parameters).
+Give them on the command line (`--study guvercin`) or in a parameter file (`-params-file my_params.yaml`, see [`assets/params_example.yaml`](assets/params_example.yaml)). More detail: [docs/usage.md](docs/usage.md#parameters).
 
 **Input and output**
 
 | parameter | default | meaning |
 |---|---|---|
-| `--input` | – | samplesheet (CSV), or a folder of FASTQ files: then the pipeline only writes a samplesheet draft to check |
-| `--outdir` | `results` | output folder |
+| `--input` | – | **required**: samplesheet (CSV), or a folder of FASTQ files: then the pipeline only writes a samplesheet draft to check |
+| `--study` | – | **required**: name of this study (letters, digits, `.` `_` `-`). Results go to `results/<study>/` in the pipeline folder (see "Where results go") |
 
 **Databases.** A database that is not given skips its step; the skipped steps are listed at the start. How to download each: [docs/databases.md](docs/databases.md).
 
@@ -107,14 +130,21 @@ Give them on the command line (`--outdir results`) or in a parameter file (`-par
 | `--genomad_db` | plasmid and virus contigs |
 | `--dbcan_db` | CAZymes (with `--run_dbcan`) |
 
-**Switches**
+**Modules.** Every analysis module can be switched off on its own; its database is then not needed. Someone who does not study antibiotic resistance, for example, runs with `--skip_resistome` and downloads neither CARD nor AMRFinderPlus. A module whose database is not given is skipped as well. The skipped modules, and why, are listed at the start of every run.
 
-| parameter | default | meaning |
+| parameter | default | switches off |
 |---|---|---|
-| `--skip_host_removal` | `false` | `true`: reads are not from a host, or host reads were already removed |
-| `--skip_assembly` | `false` | `true`: read-based profiles only (no assembly, MAGs or contig ARGs) |
+| `--skip_host_removal` | `false` | host read removal: reads are not from a host, or host reads were already removed |
+| `--skip_metaphlan` | `false` | MetaPhlAn species profile, and HUMAnN (which needs it) |
+| `--skip_humann` | `false` | HUMAnN gene families and pathways |
+| `--skip_assembly` | `false` | assembly and everything built on it: read-based analysis only |
+| `--skip_mags` | `false` | binning and every MAG step (CheckM2, GTDB-Tk, dRep, CoverM, tree, AMRFinderPlus, dbCAN); contig-level ARGs and mobile elements still run |
+| `--skip_taxonomy` | `false` | GTDB-Tk taxonomy of the MAGs, and the tree |
+| `--skip_tree` | `false` | the MAG tree (IQ-TREE) only |
+| `--skip_resistome` | `false` | antibiotic resistance genes: CARD on all contigs and AMRFinderPlus on the MAGs |
+| `--skip_mobile_elements` | `false` | plasmid and virus contigs (geNomad) |
+| `--run_dbcan` | `false` | CAZymes of the MAGs: off unless asked for (needs `--dbcan_db`) |
 | `--binning_coverage` | `multi` | `multi`: every sample's reads mapped to every assembly (more and better MAGs; work grows with samples²); `single`: each sample's own reads only |
-| `--run_dbcan` | `false` | `true`: CAZymes of the MAGs (needs `--dbcan_db`) |
 
 **TRUBA** (with `-profile truba`; see "Running on TRUBA" above)
 
@@ -158,7 +188,7 @@ Give them on the command line (`--outdir results`) or in a parameter file (`-par
 
 | parameter | default | meaning |
 |---|---|---|
-| `--publish_dir_mode` | `copy` | how results are put in `--outdir` (`copy`, `symlink`, ...) |
+| `--publish_dir_mode` | `copy` | how results are put in `results/<study>/` (`copy`, `symlink`, ...) |
 | `--help` | `false` | print the help and stop |
 
 ## Documentation
@@ -188,6 +218,8 @@ docs/                        documentation
 tests/                       test data (real tools) and stub data (wiring only)
 truba/                       helper script for long runs on TRUBA
 lib/                         TRUBA queue choice for -profile truba (lib/TrubaQueue.groovy)
+results/<study>/             the results of each study (not in git; see "Where results go")
+work/                        intermediate files (not in git)
 ```
 
 Details in [CONTRIBUTING.md](CONTRIBUTING.md).

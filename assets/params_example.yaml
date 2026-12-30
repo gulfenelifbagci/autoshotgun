@@ -6,9 +6,18 @@
 
 # ---- input and output ----
 input:  /arf/scratch/YOUR_USER/project/samplesheet.csv     # see assets/samplesheet_example.csv
-outdir: /arf/scratch/YOUR_USER/project/autoshotgun_results
+study:  my_study    # results go to results/my_study/ in the pipeline folder (letters, digits, . _ -)
 
-# ---- TRUBA queue (-profile truba): debug (4 h limit, starts at once) or hamsi (long, may wait) ----
+# ---- modules: uncomment to switch one off (its database is then not needed) ----
+# skip_metaphlan: true          # MetaPhlAn and HUMAnN
+# skip_humann: true             # HUMAnN only
+# skip_mags: true               # binning and every MAG step
+# skip_taxonomy: true           # GTDB-Tk and the tree
+# skip_tree: true               # the tree only
+# skip_resistome: true          # CARD and AMRFinderPlus
+# skip_mobile_elements: true    # geNomad
+
+# ---- TRUBA queue (-profile truba): every step starts on debug; one that does not fit moves to a long queue (README) ----
 truba_queue: debug
 
 # ---- host removal (human): a FASTA (.fa/.fa.gz) or a minimap2 index (.mmi) ----

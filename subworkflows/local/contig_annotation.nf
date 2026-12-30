@@ -25,14 +25,14 @@ workflow CONTIG_ANNOTATION {
     def ch_versions = channel.empty()
     def ch_summary = channel.empty()
 
-    if (params.card_db) {
+    if (params.card_db && !params.skip_resistome) {
         PRODIGAL_CONTIGS(ch_contigs)
         CARD_PREPARE(dbOrNull(params.card_db))
         CARD_SEARCH(PRODIGAL_CONTIGS.out.faa, CARD_PREPARE.out.dmnd)
         ch_versions = ch_versions.mix(PRODIGAL_CONTIGS.out.versions, CARD_PREPARE.out.versions, CARD_SEARCH.out.versions)
         ch_summary = ch_summary.mix(CARD_SEARCH.out.hits, CARD_PREPARE.out.aro)
     }
-    if (params.genomad_db) {
+    if (params.genomad_db && !params.skip_mobile_elements) {
         GENOMAD(ch_contigs, dbOrNull(params.genomad_db))
         ch_versions = ch_versions.mix(GENOMAD.out.versions)
         ch_summary = ch_summary.mix(GENOMAD.out.plasmid, GENOMAD.out.virus)

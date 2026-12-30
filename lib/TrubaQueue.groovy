@@ -145,7 +145,7 @@ class TrubaQueue {
     /** Called at the end of the run (main.nf): writes the report and prints a summary. */
     static void onComplete() {
         String profile = nextflow.Global.session?.workflowMetadata?.profile ?: ''
-        if (!profile.tokenize(',').contains('truba') || !enabled()) return
+        if (!profile.tokenize(',').contains('truba') || !enabled() || !RunReport.realRun()) return
         try {
             def summary = writeReport()
             if (summary) log.info(summary)

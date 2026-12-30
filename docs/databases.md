@@ -6,7 +6,7 @@ A database that is not given skips its step.
 
 | parameter | size | download |
 |---|---|---|
-| `--host_fasta` | 3 GB | Human: T2T-CHM13v2.0 or GRCh38 FASTA from NCBI (`.fa.gz` is fine). The pipeline builds the minimap2 index and saves it to `results/host_index/host.mmi`; pass that file in later runs. |
+| `--host_fasta` | 3 GB | Human: T2T-CHM13v2.0 or GRCh38 FASTA from NCBI (`.fa.gz` is fine). The pipeline builds the minimap2 index and saves it to `results/<study>/host_index/host.mmi`; pass that file in later runs. |
 | `--metaphlan_db` | 20 GB | `metaphlan --install --index mpa_vJun23_CHOCOPhlAnSGB_202403 --bowtie2db db/metaphlan` |
 | `--humann_nucleotide_db` | 16 GB | `humann_databases --download chocophlan full db/humann` → `db/humann/chocophlan` |
 | `--humann_protein_db` | 20 GB | `humann_databases --download uniref uniref90_diamond db/humann` → `db/humann/uniref` |

@@ -63,7 +63,7 @@ At the start, the log lists:
 - the extra samplesheet columns carried into the summary tables,
 - **the steps skipped in this run** and why (a missing database or a switch). Check this list before leaving a long run alone.
 
-Nextflow writes its working files to `work/` and the results to `--outdir`. Keep `work/` until you have checked the results; `-resume` needs it.
+Nextflow writes its working files to `work/` and the results to `results/<study>/`, both in the pipeline folder, wherever the input data are. Start Nextflow from the pipeline folder: `-resume` finds a run only when started from the same folder. Each results folder has `pipeline_info/run_info/`, with the command, the parameters, the samplesheet and the pipeline commit of every launch. Keep `work/` until you have checked the results; `-resume` needs it.
 
 ## Parameters
 
@@ -71,8 +71,8 @@ Nextflow writes its working files to `work/` and the results to `--outdir`. Keep
 
 | parameter | default | |
 |---|---|---|
-| `--input` | – | samplesheet, or a folder of FASTQ files (writes a samplesheet draft) |
-| `--outdir` | `results` | output folder |
+| `--input` | – | **required**: samplesheet, or a folder of FASTQ files (writes a samplesheet draft) |
+| `--study` | – | **required**: name of this study; results go to `results/<study>/` in the pipeline folder, wherever the data are. There is no `--outdir`. |
 
 ### Databases
 
@@ -91,14 +91,23 @@ A missing database skips its step. Download commands: [databases.md](databases.m
 | `--genomad_db` | plasmid and virus contigs |
 | `--dbcan_db` | CAZymes (with `--run_dbcan`) |
 
-### Switches
+### Modules
 
-| parameter | default | |
+Each analysis module can be switched off on its own; its database is then not needed. A module whose database is not given is skipped too.
+
+| parameter | default | switches off |
 |---|---|---|
-| `--skip_host_removal` | `false` | reads are not from a host, or host reads were already removed |
-| `--skip_assembly` | `false` | read-based analysis only |
-| `--binning_coverage` | `multi` | `multi`: every sample's reads on every assembly; `single`: each sample's own reads only |
-| `--run_dbcan` | `false` | CAZymes of the MAGs (needs `--dbcan_db`) |
+| `--skip_host_removal` | `false` | host read removal: reads are not from a host, or host reads were already removed |
+| `--skip_metaphlan` | `false` | MetaPhlAn species profile, and HUMAnN (which needs it) |
+| `--skip_humann` | `false` | HUMAnN gene families and pathways |
+| `--skip_assembly` | `false` | assembly and everything built on it: read-based analysis only |
+| `--skip_mags` | `false` | binning and every MAG step (CheckM2, GTDB-Tk, dRep, CoverM, tree, AMRFinderPlus, dbCAN); contig-level ARGs and mobile elements still run |
+| `--skip_taxonomy` | `false` | GTDB-Tk taxonomy of the MAGs, and the tree |
+| `--skip_tree` | `false` | the MAG tree (IQ-TREE) only |
+| `--skip_resistome` | `false` | antibiotic resistance genes: CARD on all contigs and AMRFinderPlus on the MAGs |
+| `--skip_mobile_elements` | `false` | plasmid and virus contigs (geNomad) |
+| `--run_dbcan` | `false` | CAZymes of the MAGs: off unless asked for (needs `--dbcan_db`) |
+| `--binning_coverage` | `multi` | `multi`: every sample's reads mapped to every assembly (more and better MAGs; work grows with samples²); `single`: each sample's own reads only |
 | `--adapters` | `NexteraPE-PE.fa` | a Trimmomatic adapter file name, or a path to your own FASTA |
 
 ### Resources

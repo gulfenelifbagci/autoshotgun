@@ -58,8 +58,9 @@ jobs:
       - name: Expected outputs exist
         run: |
           for f in summary/mag_catalog.tsv summary/species_clusters.tsv summary/card_hits.tsv summary/sample_summary.tsv \
-                   pipeline_info/software_versions.yml multiqc/multiqc_report.html; do
-            test -s results_stub/$f || { echo "missing: $f"; exit 1; }
+                   pipeline_info/software_versions.yml multiqc/multiqc_report.html \
+                   summary/results_overview.html pipeline_info/run_performance.html; do
+            test -s results/test_stub/$f || { echo "missing: $f"; exit 1; }
           done
       - name: Failed tasks
         if: failure()
@@ -80,13 +81,13 @@ jobs:
         run: nextflow run main.nf -profile test,docker   # private-repo runners: 2 CPUs, 7 GB (limits set in conf/test.config)
       - name: Check results
         run: |
-          cat results_test/summary/sample_summary.tsv
+          cat results/test/summary/sample_summary.tsv
           # host reads must be gone: every sample keeps < 100 % and > 0 read pairs, and loses some host
-          awk -F'\t' 'FNR > 1 && ($4 <= 0 || $4 >= 10) {print "unexpected host %: " $0; bad = 1} END {exit bad}' results_test/reads/host_removal/*_host_removal.tsv
+          awk -F'\t' 'FNR > 1 && ($4 <= 0 || $4 >= 10) {print "unexpected host %: " $0; bad = 1} END {exit bad}' results/test/reads/host_removal/*_host_removal.tsv
           # T1 was given as two runs: they must be joined
-          grep -q 'run1,run2' results_test/reads/prepare/T1_reads.tsv
-          test -s results_test/multiqc/multiqc_report.html
-          ls results_test/binning/dastool/
+          grep -q 'run1,run2' results/test/reads/prepare/T1_reads.tsv
+          test -s results/test/multiqc/multiqc_report.html
+          ls results/test/binning/dastool/
       - name: Failed tasks
         if: failure()
         run: bash .github/scripts/report_failed_tasks.sh
@@ -95,7 +96,7 @@ jobs:
         with:
           name: test-results
           path: |
-            results_test/summary
-            results_test/multiqc/multiqc_report.html
-            results_test/pipeline_info
+            results/test/summary
+            results/test/multiqc/multiqc_report.html
+            results/test/pipeline_info
           retention-days: 7

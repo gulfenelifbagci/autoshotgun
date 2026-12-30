@@ -24,6 +24,7 @@ include { readSamplesheet  } from './subworkflows/local/utils_autoshotgun'
 include { sampleMetadata   } from './subworkflows/local/utils_autoshotgun'
 include { draftSamplesheet } from './subworkflows/local/utils_autoshotgun'
 include { stepPlan         } from './subworkflows/local/utils_autoshotgun'
+include { checkStudy       } from './subworkflows/local/utils_autoshotgun'
 
 workflow {
     if (params.help) {
@@ -33,7 +34,9 @@ workflow {
     } else if (file(params.input).isDirectory()) {
         draftSamplesheet(file(params.input))
     } else {
+        checkStudy()
         def samples = readSamplesheet(params.input)
+        RunReport.writeRunInfo(params.input)
         stepPlan()
         // lib/ classes are loaded by name: `nextflow lint` in 25.10 does not know them and reports "not defined"
         nextflow.Global.session.classLoader.loadClass('TrubaQueue').checkLimits()    // -profile truba: warns if this run could reach TRUBA's limit on submitted jobs
