@@ -53,7 +53,9 @@ check "B: debug time limit proved by SLURM"    "grep -q 'METASPADES.*B.*cancelle
 check "B: sent to barbun (earliest estimate)"  "awk -F'\t' '\$2==\"METASPADES\" && \$3==\"B\" && \$5==\"barbun\"' $R/truba_queue_report.tsv | grep -q ."
 check "B: barbun job asked 20 cores per node"  "grep 'nf-METASPADES-B' $FAKE_STATE/calls.log | grep '\"partition\": \"barbun\"' | grep -q '\"ntasks_per_node\": 20'"
 check "C: out of memory proved by SLURM"       "grep -q 'METASPADES.*C.*out-of-memory' $R/truba_queue_report.tsv"
-check "C: sent to orfoz with 112 cores"        "awk -F'\t' '\$2==\"METASPADES\" && \$3==\"C\" && \$5==\"orfoz\"' $R/truba_queue_report.tsv | grep -q . && grep 'nf-METASPADES-C' $FAKE_STATE/calls.log | grep -q '\"ntasks_per_node\": 112'"
+# The core count is pinned (--assembly_cpus), so C cannot be sent to orfoz, which has no 20-core job shape.
+# It goes to barbun, which gives the 150 GB it needs at 20 cores, and the pin holds there too.
+check "C: sent to barbun, still 20 cores"      "awk -F'\t' '\$2==\"METASPADES\" && \$3==\"C\" && \$5==\"barbun\"' $R/truba_queue_report.tsv | grep -q . && grep 'nf-METASPADES-C' $FAKE_STATE/calls.log | grep -q '\"ntasks_per_node\": 20' && ! grep 'nf-METASPADES-C' $FAKE_STATE/calls.log | grep -qE '\"ntasks_per_node\": (40|56|112)'"
 check "A: FILTER_CONTIGS stayed on debug"      "awk -F'\t' '\$2==\"FILTER_CONTIGS\" && \$3==\"A\" && \$5==\"debug\"' $R/truba_queue_report.tsv | grep -q ."
 check "A: metaSPAdes progressing, stayed on debug"  "awk -F'\t' '\$2==\"METASPADES\" && \$3==\"A\" && \$5==\"debug\"' $R/truba_queue_report.tsv | grep -q . && ! grep -v test_only $FAKE_STATE/calls.log | grep 'nf-METASPADES-A' | grep -qE '\"partition\": \"(barbun|orfoz|hamsi)\"' && grep -q 'METASPADES.A.*progress' $R/truba_queue/events.tsv"
 check "debug jobs never ask more than 4 h"     "! grep '\"partition\": \"debug\"' $FAKE_STATE/calls.log | grep -v test_only | grep -q '\"time\": \\([5-9]\\|[1-9][0-9]\\)'"

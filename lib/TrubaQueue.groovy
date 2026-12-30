@@ -78,6 +78,9 @@ class TrubaQueue {
         safe('memory', debugMemory) {
             def p = plan(task)
             if (p.queue == DEBUG && !p.memMb) return debugMemory
+            // On debug a request above the cores' own allowance cannot go as --mem-per-cpu, which is what
+            // Nextflow makes of this directive: it is asked for per node in clusterOptions below instead.
+            if (p.queue == DEBUG && perNodeOnDebug(p)) return null
             if (p.memMb) return new nextflow.util.MemoryUnit("${p.memMb} MB")
             // fixed long queue: the step's own request, within what one job of this queue's shape can have
             long need = ((longMemory ?: debugMemory ?: new nextflow.util.MemoryUnit('2 GB')) as nextflow.util.MemoryUnit).toMega()
@@ -85,6 +88,13 @@ class TrubaQueue {
             long most = (long) (shape.cpus as int) * (shape.maxMemPerCpu as int)
             return new nextflow.util.MemoryUnit("${Math.min(need, most)} MB")
         }
+    }
+
+    /** true when a debug plan asks for more memory than its cores' own allowance, so it must ask per node */
+    private static boolean perNodeOnDebug(def p) {
+        if (!p?.memMb) return false
+        int c = (p.cpus ?: DEBUG_MAX_CPUS) as int
+        return (p.memMb as long) > (long) c * DEBUG_MEM_PER_CPU
     }
 
     static Object time(def task) {
@@ -96,7 +106,9 @@ class TrubaQueue {
     static String clusterOptions(def task, String debugOptions) {
         safe('clusterOptions', debugOptions) {
             def p = plan(task)
-            p.queue == DEBUG ? (p.memMb ? null : debugOptions) : p.clusterOptions as String
+            if (p.queue != DEBUG) return p.clusterOptions as String
+            if (perNodeOnDebug(p)) return "--mem=${p.memMb}M".toString()
+            return p.memMb ? null : debugOptions
         }
     }
 
@@ -176,7 +188,8 @@ class TrubaQueue {
         // remembered: this task already proved debug too small earlier in this session (a -resume) -> skip debug
         if (!p && attempt == 1 && st.escalated && st.sessionId == sessionId() && st.lastEscalation) {
             Map last = st.lastEscalation as Map
-            p = choose(st, last.verdict as String, last.needMemMb as long, last.needTimeH as int, (last.debugCpus ?: 56) as int)
+            p = choose(st, last.verdict as String, last.needMemMb as long, last.needTimeH as int, (last.debugCpus ?: 56) as int,
+                       last.fixedCpus as Integer)
             if (p) {
                 p.remembered = true
                 p.reason = "remembered: ${last.why}".toString()
@@ -247,17 +260,25 @@ class TrubaQueue {
             Map next = null
             // out of memory on debug, but debug can give more: stay on debug (it starts at once)
             if (d.verdict == 'OOM' && cur.queue == DEBUG && needMem <= (long) DEBUG_MAX_CPUS * DEBUG_MEM_PER_CPU) {
-                int c = Math.max(task.cpus as int, Math.ceil(needMem / DEBUG_MEM_PER_CPU) as int)
-                next = [queue: DEBUG, cpus: c, memMb: (long) c * DEBUG_MEM_PER_CPU, timeH: DEBUG_HOURS,
-                        reason: "out of memory on debug; debug can still give ${mb((long) c * DEBUG_MEM_PER_CPU)}".toString()]
+                // The core count must not move when it is pinned: a step that produces results has to see the same
+                // number of threads on every attempt, or it can give a different answer.  The memory is asked for
+                // per node instead (--mem), which debug allows above cores x 2170 MB.
+                Integer pin = fixedCpusOf(task)
+                int c = pin != null ? pin : Math.max(task.cpus as int, Math.ceil(needMem / DEBUG_MEM_PER_CPU) as int)
+                // The pinned cores are paid for either way, so their whole allowance is the floor; above it the
+                // request goes per node.  Without this the next attempt would only be twice the last small one.
+                long m = Math.max(needMem, (long) c * DEBUG_MEM_PER_CPU)
+                next = [queue: DEBUG, cpus: c, memMb: m, timeH: DEBUG_HOURS,
+                        reason: "out of memory on debug; debug can still give ${mb(m)}".toString()]
             } else if (!fixedQueue() || cur.queue != DEBUG) {
-                next = choose(st, d.verdict as String, needMem, needTime, (cur.cpus ?: task.cpus ?: 1) as int)
+                next = choose(st, d.verdict as String, needMem, needTime, (cur.cpus ?: task.cpus ?: 1) as int, fixedCpusOf(task))
             }
             if (next) {
                 if (cur.queue == DEBUG && next.queue != DEBUG) {
                     st.escalated = true
                     st.sessionId = sessionId()
-                    st.lastEscalation = [verdict: d.verdict, needMemMb: needMem, needTimeH: needTime, debugCpus: task.cpus, why: why]
+                    st.lastEscalation = [verdict: d.verdict, needMemMb: needMem, needTimeH: needTime, debugCpus: task.cpus,
+                                         fixedCpus: fixedCpusOf(task), why: why]
                 }
                 saveAttemptPlan(st, attempt + 1, next)
                 String msg = "attempt ${attempt} on ${cur.queue} stopped by the ${d.verdict == 'TIMEOUT' ? 'time' : 'memory'} limit " +
@@ -268,7 +289,11 @@ class TrubaQueue {
                 return 'RETRY'
             }
             event(st, attempt, 'no_queue', "${why}, but no queue in --truba_long_queues can run it: ${candidatesText(st.lastCandidates as List)}")
-            log.warn("[${label(st)}] ${why}; no queue in --truba_long_queues can run it with ${mb(needMem)}: ${candidatesText(st.lastCandidates as List)}. See ${reportPath()}")
+            String pinned = fixedCpusOf(task) != null
+                ? " The step is pinned to ${fixedCpusOf(task)} cores, so only a queue with a job shape of that many cores can be used;" +
+                  " raise --assembly_cpus (metaSPAdes) or --pinned_cpus to a core count a queue offers, and assemble every sample of the study again with the new value."
+                : ''
+            log.warn("[${label(st)}] ${why}; no queue in --truba_long_queues can run it with ${mb(needMem)}: ${candidatesText(st.lastCandidates as List)}.${pinned} See ${reportPath()}")
             writeReportQuietly()
             return finalAction
         }
@@ -354,6 +379,11 @@ class TrubaQueue {
         return verdict == 'OOM' ? now * 2 : now
     }
 
+    /** ext.truba.fixed_cpus: the step's core count must stay the same on every queue (null: free to change) */
+    private static Integer fixedCpusOf(def task) {
+        try { return task?.ext?.truba?.fixed_cpus as Integer } catch (Exception ignored) { return null }
+    }
+
     private static int needHours(Map cur, Map d) {
         int curH = (cur.timeH ?: DEBUG_HOURS) as int
         if (cur.queue != DEBUG) return Math.min(LONG_MAX_HOURS, curH * 2)     // a long queue was too short: double it
@@ -362,17 +392,31 @@ class TrubaQueue {
 
     /** Ask each long queue when a job of this shape would start; return the plan for the earliest one. */
     // (must not read task.cpus / task.memory: it can run inside those directives)
-    private static Map choose(Map st, String verdict, long needMemMb, int needTimeH, int debugCpus) {
+    private static Map choose(Map st, String verdict, long needMemMb, int needTimeH, int debugCpus, Integer fixedCpus = null) {
         double usedH = (st.attempts as List)?.findAll { it.queue == DEBUG }?.collect { (it.elapsedH ?: DEBUG_HOURS) as double }?.max() ?: DEBUG_HOURS
         List cands = []
         for (String q : longQueues()) {
-            Map shape = pickShape(q, needMemMb)
+            Map shape = pickShape(q, needMemMb, fixedCpus)
+            long ask = needMemMb
+            // The memory a failed attempt needs is only an estimate: twice what it had.  With the cores pinned the
+            // estimate can land above everything this queue can give at that count, and then the step would be
+            // given up on without ever asking for the most it could have.  So ask for that most, once: it is more
+            // than the attempt that failed had, and if it is still not enough the next round reports it honestly.
+            if (!shape && fixedCpus != null) {
+                Map biggest = shapes().findAll { it.queue == q && (it.cpus as int) == fixedCpus }
+                                      .max { (long) (it.cpus as int) * (it.maxMemPerCpu as int) }
+                long most = biggest ? (long) (biggest.cpus as int) * (biggest.maxMemPerCpu as int) : 0L
+                if (most > (long) (needMemMb / 2)) { shape = biggest; ask = most }
+            }
             if (!shape) {
-                cands << [queue: q, error: "does not fit: ${mb(needMemMb)} is more than a ${q} job can have".toString()]
+                String why = fixedCpus != null && pickShape(q, needMemMb) != null
+                    ? "does not fit at ${fixedCpus} cores: ${q} has no ${fixedCpus}-core job shape with ${mb(needMemMb)}".toString()
+                    : "does not fit: ${mb(needMemMb)} is more than a ${q} job can have".toString()
+                cands << [queue: q, error: why]
                 continue
             }
             int c = shape.cpus as int
-            int memPerCpu = Math.max(1, Math.ceil(needMemMb / c) as int)
+            int memPerCpu = Math.max(1, Math.ceil(ask / c) as int)
             int h = needTimeH > 0 ? needTimeH
                   : Math.min(LONG_MAX_HOURS, Math.max(MIN_LONG_HOURS, Math.ceil(TIME_FACTOR * usedH * debugCpus / c) as int))
             Map cand = [queue: q, cpus: c, memPerCpu: memPerCpu, memMb: (long) memPerCpu * c, timeH: h]
@@ -682,8 +726,14 @@ class TrubaQueue {
         }
     }
 
-    private static Map pickShape(String q, long needMb) {
-        return shapes().findAll { it.queue == q }.find { (long) (it.cpus as int) * (it.maxMemPerCpu as int) >= needMb }
+    /**
+     * @param fixedCpus  when a step pins its core count (ext.truba.fixed_cpus), only a shape with exactly that many
+     *                   cores may be used: the core count must not change when the step moves to a long queue,
+     *                   because for metaSPAdes and CheckM2 a different core count gives a different result.
+     */
+    private static Map pickShape(String q, long needMb, Integer fixedCpus = null) {
+        return shapes().findAll { it.queue == q && (fixedCpus == null || (it.cpus as int) == fixedCpus) }
+                       .find { (long) (it.cpus as int) * (it.maxMemPerCpu as int) >= needMb }
     }
 
     // --max_cpus / --max_memory / --max_time below the long-queue request would trim it without an error
