@@ -45,11 +45,12 @@ nextflow run main.nf -profile test,docker
 # 2. write a samplesheet from a folder of FASTQ files, then check its 'sample' column
 nextflow run main.nf --input /path/to/fastq/
 
-# 3. run (databases: docs/databases.md)
-nextflow run main.nf -profile singularity -params-file my_params.yaml -resume
+# 3. copy the parameter file, fill in paths and study name, switch modules on or off; then run
+cp assets/params_example.yaml ~/my_params.yaml
+nextflow run main.nf -profile singularity -params-file ~/my_params.yaml -resume
 ```
 
-[`assets/params_example.yaml`](assets/params_example.yaml) is a parameter file with every database; copy it and change the paths.
+**Everything about a run is set in one parameter file.** [`assets/params_example.yaml`](assets/params_example.yaml) lists every parameter with its default value: input, study name, which modules run (`skip_...: true` switches one off), databases, TRUBA queues and analysis settings. Left unchanged, it gives the default run; only the paths and the study name are yours. Only the Nextflow options (`-profile`, `-resume`) stay on the command line. A parameter given on the command line overrides the file for that run, and every run copies the parameters it used into its results.
 On TRUBA, follow [docs/truba.md](docs/truba.md).
 
 ## Where results go
@@ -105,7 +106,7 @@ Every decision is printed when it is made (`WARN: [METASPADES BYH2] attempt 2 on
 
 ## Parameters
 
-Give them on the command line (`--study guvercin`) or in a parameter file (`-params-file my_params.yaml`, see [`assets/params_example.yaml`](assets/params_example.yaml)). More detail: [docs/usage.md](docs/usage.md#parameters).
+Set them in your parameter file (a copy of [`assets/params_example.yaml`](assets/params_example.yaml), which lists all of them with their defaults) and run with `-params-file my_params.yaml`. The same name works on the command line (`--skip_tree true`) and then overrides the file for that run. More detail: [docs/usage.md](docs/usage.md#parameters).
 
 **Input and output**
 

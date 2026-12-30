@@ -56,7 +56,7 @@ pairs R1/R2 files by name (`S1_R1.fastq.gz` / `S1_R2.fastq.gz`, `ERR123_1.fastq.
 nextflow run main.nf -profile singularity -params-file my_params.yaml -resume
 ```
 
-Collect the input, output and database paths in a YAML file ([assets/params_example.yaml](../assets/params_example.yaml)) rather than on the command line. The file documents the run and can be reused.
+Set everything in one parameter file: copy [assets/params_example.yaml](../assets/params_example.yaml), which lists every parameter with its default, fill in the paths and the study name, and switch modules on or off (`skip_resistome: true`). Left unchanged it gives the default run. Only the Nextflow options (`-profile`, `-resume`) stay on the command line; a parameter given there overrides the file for that run. Keep the decimals in quotes as in the example: unquoted, YAML gives Nextflow another number type and `-resume` runs those steps again.
 
 At the start, the log lists:
 - the samples and which ones were joined from several runs,

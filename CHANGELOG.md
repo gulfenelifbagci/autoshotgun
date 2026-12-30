@@ -9,6 +9,7 @@
 - Warnings at the start: Nextflow started outside the pipeline folder (`-resume` would not find the run), the pipeline folder in TRUBA's small home, a study folder that already holds a run.
 - New module switches, each with its database then not needed: `--skip_metaphlan`, `--skip_humann`, `--skip_mags`, `--skip_taxonomy`, `--skip_tree`, `--skip_resistome`, `--skip_mobile_elements` (with the existing `--skip_host_removal`, `--skip_assembly`, `--run_dbcan`). The step plan at the start names the switch that skipped each module.
 - Test profiles use `--study test` and `test_stub` (results in `results/test/`, `results/test_stub/`).
+- `assets/params_example.yaml` now lists every parameter with its default: input, study, every module switch, databases, TRUBA settings and analysis settings, so one parameter file sets a whole run. Unchanged, it reproduces the default run exactly (checked: every task taken from the cache). Decimals are quoted: unquoted, YAML gives Nextflow another number type and `-resume` would run those steps again. `tests/check_params_example.py` (in CI) keeps the file complete.
 
 ### End-of-run reports
 

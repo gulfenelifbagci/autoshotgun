@@ -54,6 +54,8 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: nf-core/setup-nextflow@v2
         with: { version: "${{ env.NXF_VER }}" }
+      - name: Example parameter file lists every parameter with its default
+        run: python3 tests/check_params_example.py
       - run: nextflow run main.nf -profile test_stub -stub
       - name: Expected outputs exist
         run: |
