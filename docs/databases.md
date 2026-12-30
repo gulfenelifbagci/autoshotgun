@@ -6,7 +6,7 @@ A database that is not given skips its step.
 
 | parameter | size | download |
 |---|---|---|
-| `--host_fasta` | 3 GB | Human: T2T-CHM13v2.0 or GRCh38 FASTA from NCBI (`.fa.gz` is fine). The pipeline builds the minimap2 index and saves it to `results/host_index/host.mmi`; pass that file in later runs. |
+| `--host_fasta` | 3 GB | Human: T2T-CHM13v2.0 or GRCh38 FASTA from NCBI (`.fa.gz` is fine). The pipeline builds the minimap2 index and saves it to `results/<study>/host_index/host.mmi`; pass that file in later runs. |
 | `--metaphlan_db` | 20 GB | `metaphlan --install --index mpa_vJun23_CHOCOPhlAnSGB_202403 --bowtie2db db/metaphlan` |
 | `--humann_nucleotide_db` | 16 GB | `humann_databases --download chocophlan full db/humann` → `db/humann/chocophlan` |
 | `--humann_protein_db` | 20 GB | `humann_databases --download uniref uniref90_diamond db/humann` → `db/humann/uniref` |
@@ -17,6 +17,9 @@ A database that is not given skips its step.
 | `--card_db` | 0.1 GB | `wget https://card.mcmaster.ca/latest/data -O card.tar.bz2 && mkdir db/card && tar -xjf card.tar.bz2 -C db/card` |
 | `--genomad_db` | 1.4 GB | `genomad download-database db/` → `db/genomad_db` |
 | `--dbcan_db` | 5 GB | `run_dbcan database --db_dir db/dbcan` (only with `--run_dbcan`) |
+| `--eggnog_db` | ~50 GB | `download_eggnog_data.py --data_dir db/eggnog -y` (only with `--run_eggnog`). The folder holds `eggnog.db`, `eggnog.taxa.db` and the DIAMOND database. Check the free space first; this is the largest download after GTDB. |
+
+**Needs no download:** PhiX174 ships with the pipeline (`assets/contaminants/phix174.fa`, 5.4 kb) and is removed by default. Further contaminants go in one FASTA given with `--contaminant_fasta`.
 
 Record the release of each database in your methods. Releases come from:
 - **In the run:** `pipeline_info/software_versions.yml` lists the CheckM2, GTDB, AMRFinderPlus and CARD releases.

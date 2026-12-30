@@ -51,6 +51,7 @@ process AMRFINDER {
     "${task.process}":
         amrfinderplus: \$(amrfinder --version 2>/dev/null | tail -1)
         amrfinderplus_database: \$(amrfinder --database ${db} --database_version 2>&1 | grep -i 'database version' | sed 's/.*: //')
+        amrfinder_db: \$(db_version.sh ${db})
     END_VERSIONS
     """
 

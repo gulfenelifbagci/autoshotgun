@@ -3,24 +3,23 @@ subtitle: "Shotgun metagenomics: reads, assemblies, MAGs and resistance genes"
 report_comment: >
   QC summary of one autoshotgun run. Full tables are in the summary/ folder of the results.
 
-# FastQC from three stages: raw, after Trimmomatic, after host removal
+# FastQC from two stages: raw and the clean reads every later step uses. The trimming step reports itself:
+# fastp writes a before/after report of its own, and with --trimmer trimmomatic the Trimmomatic log is read.
 fn_clean_exts:
   - "_fastqc.zip"
   - ".bowtie2.log"
   - "_trimmomatic.log"
+  - "_fastp.json"
 
 module_order:
   - fastqc:
       name: "FastQC (raw)"
       anchor: "fastqc_raw"
-      path_filters_exclude: ["*_trimmed_*", "*_clean_*"]
+      path_filters_exclude: ["*_clean_*"]
+  - fastp
   - trimmomatic
   - fastqc:
-      name: "FastQC (after Trimmomatic)"
-      anchor: "fastqc_trimmed"
-      path_filters: ["*_trimmed_*"]
-  - fastqc:
-      name: "FastQC (after host removal)"
+      name: "FastQC (clean reads used by every later step)"
       anchor: "fastqc_clean"
       path_filters: ["*_clean_*"]
   - quast

@@ -28,7 +28,10 @@ process METASPADES {
     # is continued by the next attempt from SPAdes' last checkpoint (--restart-from last) instead of starting over.
     ASM="${checkpoints}/${meta.id}"
     # what the folder was built from (read file names and sizes): a folder from other reads is never continued
-    STAMP=\$(ls -lL ${reads[0]} ${reads[1]} | awk '{print \$5, \$NF}')
+    # The core count is part of the stamp: SPAdes allows -t to change on --restart-from, but an assembly finished
+    # partly at one core count and partly at another is neither of the two, and cannot be reproduced. If the pin
+    # changed since the stopped attempt, the checkpoint is dropped and the assembly starts again.
+    STAMP=\$(ls -lL ${reads[0]} ${reads[1]} | awk '{print \$5, \$NF}')" cpus=${task.cpus}"
     if [ -d "\$ASM/pipeline_state" ] && [ "\$(cat "\$ASM/autoshotgun_input.txt" 2>/dev/null)" = "\$STAMP" ]; then
         echo "Continuing the assembly from its last checkpoint in \$ASM"
         metaspades.py --restart-from last -o "\$ASM" -t ${task.cpus} -m ${mem}

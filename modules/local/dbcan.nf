@@ -29,6 +29,7 @@ process DBCAN {
     cat <<END_VERSIONS > versions.yml
     "${task.process}":
         dbcan: \$(run_dbcan version 2>&1 | grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' | tail -1)
+        dbcan_db: \$(db_version.sh ${db})
     END_VERSIONS
     """
 

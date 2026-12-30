@@ -26,7 +26,7 @@ process CHECKM2 {
     cat <<END_VERSIONS > versions.yml
     "${task.process}":
         checkm2: \$(checkm2 --version 2>&1 | tail -1)
-        checkm2_database: \$(basename ${db})
+        checkm2_db: \$(db_version.sh ${db})
     END_VERSIONS
     """
 

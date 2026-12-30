@@ -314,6 +314,11 @@ def main():
     for f in files(d, "*_host_removal.tsv"):
         for r in tsv(f):
             per[r["sample"]].update({"Pairs_after_trimming": r["pairs_in"], "Pairs_clean": r["pairs_kept"], "Host_pct": r["pct_host"]})
+            # PhiX and host come out of the same mapping pass but are counted apart (modules/local/host_removal.nf)
+            if r.get("phix_reads") is not None:
+                per[r["sample"]]["PhiX_reads"] = r["phix_reads"]
+            if r.get("host_reads") is not None:
+                per[r["sample"]]["Host_reads"] = r["host_reads"]
     for f in files(d, "*_contig_filter.tsv"):
         for r in tsv(f):
             vals = list(r.values())
@@ -324,7 +329,8 @@ def main():
     for q in quality.values():
         per[q["Sample"]][q["Tier"] + "_MAGs"] = per[q["Sample"]].get(q["Tier"] + "_MAGs", 0) + 1
     if per:
-        cols = ["Runs", "Read_pairs", "Pairs_after_trimming", "Pairs_clean", "Host_pct", "Contigs",
+        cols = ["Runs", "Read_pairs", "Pairs_after_trimming", "Pairs_clean", "Host_pct",
+                "Host_reads", "PhiX_reads", "Contigs",
                 f"Contigs_ge_{a.min_contig_len}", "DAS_Tool_bins", "HQ_MAGs", "MQ_MAGs"]
         cols = [c for c in cols if any(c in v for v in per.values())]
         rows = [[s] + [per[s].get(c, 0 if c.endswith("MAGs") else "NA") for c in cols] for s in sorted(per)]

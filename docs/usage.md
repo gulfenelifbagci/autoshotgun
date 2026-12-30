@@ -56,14 +56,14 @@ pairs R1/R2 files by name (`S1_R1.fastq.gz` / `S1_R2.fastq.gz`, `ERR123_1.fastq.
 nextflow run main.nf -profile singularity -params-file my_params.yaml -resume
 ```
 
-Collect the input, output and database paths in a YAML file ([assets/params_example.yaml](../assets/params_example.yaml)) rather than on the command line. The file documents the run and can be reused.
+Set everything in one parameter file: copy [assets/params_example.yaml](../assets/params_example.yaml), which lists every parameter with its default, fill in the paths and the study name, and switch modules on or off (`skip_resistome: true`). Left unchanged it gives the default run. Only the Nextflow options (`-profile`, `-resume`) stay on the command line; a parameter given there overrides the file for that run. Keep the decimals in quotes as in the example: unquoted, YAML gives Nextflow another number type and `-resume` runs those steps again.
 
 At the start, the log lists:
 - the samples and which ones were joined from several runs,
 - the extra samplesheet columns carried into the summary tables,
 - **the steps skipped in this run** and why (a missing database or a switch). Check this list before leaving a long run alone.
 
-Nextflow writes its working files to `work/` and the results to `--outdir`. Keep `work/` until you have checked the results; `-resume` needs it.
+Nextflow writes its working files to `work/` and the results to `results/<study>/`, both in the pipeline folder, wherever the input data are. Start Nextflow from the pipeline folder: `-resume` finds a run only when started from the same folder. Each results folder has `pipeline_info/run_info/`, with the command, the parameters, the samplesheet and the pipeline commit of every launch. Keep `work/` until you have checked the results; `-resume` needs it.
 
 ## Parameters
 
@@ -71,8 +71,8 @@ Nextflow writes its working files to `work/` and the results to `--outdir`. Keep
 
 | parameter | default | |
 |---|---|---|
-| `--input` | – | samplesheet, or a folder of FASTQ files (writes a samplesheet draft) |
-| `--outdir` | `results` | output folder |
+| `--input` | – | **required**: samplesheet, or a folder of FASTQ files (writes a samplesheet draft) |
+| `--study` | – | **required**: name of this study; results go to `results/<study>/` in the pipeline folder, wherever the data are. There is no `--outdir`. |
 
 ### Databases
 
@@ -91,15 +91,36 @@ A missing database skips its step. Download commands: [databases.md](databases.m
 | `--genomad_db` | plasmid and virus contigs |
 | `--dbcan_db` | CAZymes (with `--run_dbcan`) |
 
-### Switches
+### Modules
 
-| parameter | default | |
+Each analysis module can be switched off on its own; its database is then not needed. A module whose database is not given is skipped too.
+
+| parameter | default | switches off |
 |---|---|---|
-| `--skip_host_removal` | `false` | reads are not from a host, or host reads were already removed |
-| `--skip_assembly` | `false` | read-based analysis only |
-| `--binning_coverage` | `multi` | `multi`: every sample's reads on every assembly; `single`: each sample's own reads only |
-| `--run_dbcan` | `false` | CAZymes of the MAGs (needs `--dbcan_db`) |
-| `--adapters` | `NexteraPE-PE.fa` | a Trimmomatic adapter file name, or a path to your own FASTA |
+| `--skip_host_removal` | `false` | host read removal: reads are not from a host, or host reads were already removed |
+| `--skip_phix` | `false` | removal of the PhiX174 control library; it is removed in the same pass as the host |
+| `--trimmer` | `fastp` | `fastp` or `trimmomatic` (to repeat a study run before fastp was the default) |
+| `--assembler` | `metaspades` | `metaspades` or `megahit` (much faster and lighter, shorter contigs) |
+| `--run_eggnog` | `false` | eggNOG-mapper on the MAG proteins; needs `--eggnog_db` |
+| `--assembly_cpus` | `20` | cores for the assembler; pinned so the same reads give the same contigs on any machine |
+| `--pinned_cpus` | `20` | cores for CheckM2, IQ-TREE, dbCAN, CARD, CoverM, DAS Tool, eggNOG-mapper |
+| `--card_query_cover` | `70` | least share of a protein that must align for a CARD hit to count |
+
+**For runs you will compare with each other**, use a container profile (`-profile apptainer`, `singularity` or
+`docker`). A conda environment names tool versions but does not pin them: the solver can choose different builds on
+another day or another machine, and nothing in the output says so. The pipeline warns when a conda profile is used.
+Keep file and sample names to English letters, digits and `. _ -`.
+| `--skip_metaphlan` | `false` | MetaPhlAn species profile, and HUMAnN (which needs it) |
+| `--skip_humann` | `false` | HUMAnN gene families and pathways |
+| `--skip_assembly` | `false` | assembly and everything built on it: read-based analysis only |
+| `--skip_mags` | `false` | binning and every MAG step (CheckM2, GTDB-Tk, dRep, CoverM, tree, AMRFinderPlus, dbCAN); contig-level ARGs and mobile elements still run |
+| `--skip_taxonomy` | `false` | GTDB-Tk taxonomy of the MAGs, and the tree |
+| `--skip_tree` | `false` | the MAG tree (IQ-TREE) only |
+| `--skip_resistome` | `false` | antibiotic resistance genes: CARD on all contigs and AMRFinderPlus on the MAGs |
+| `--skip_mobile_elements` | `false` | plasmid and virus contigs (geNomad) |
+| `--run_dbcan` | `false` | CAZymes of the MAGs: off unless asked for (needs `--dbcan_db`) |
+| `--binning_coverage` | `multi` | `multi`: every sample's reads mapped to every assembly (more and better MAGs; work grows with samples²); `single`: each sample's own reads only |
+| `--adapters` | `NexteraPE-PE.fa` | `--trimmer trimmomatic` only: an adapter file name, or a path to your own FASTA. This file holds the Nextera adapters only, not TruSeq (docs/methods.md). |
 
 ### Resources
 

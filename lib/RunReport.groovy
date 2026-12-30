@@ -29,7 +29,77 @@ class RunReport {
             ASSEMBLY: 'Assembly', BINNING: 'Binning', MAG_ANALYSIS: 'MAG analysis', CONTIG_ANNOTATION: 'Contig annotation',
             REPORTING: 'Summary and reports']
 
+    /**
+     * At the start of a run: a record of how it was started, in pipeline_info/run_info/<date>_<run name>/, so a results
+     * folder says what produced it: the command, every parameter, the samplesheet, the pipeline commit.
+     */
+    private static String hostName() {
+        try { return java.net.InetAddress.localHost.hostName } catch (Throwable ignored) { return System.getenv('HOSTNAME') ?: 'unknown' }
+    }
+
+    /** Containers pin every tool; conda resolves afresh and can give another build on another day. */
+    private static String softwareKind(def wf) {
+        String prof = (wf?.profile ?: '') as String
+        for (String k : ['apptainer', 'singularity', 'docker', 'podman']) if (prof.contains(k)) return "${k} (tool versions pinned by the image)"
+        if (prof.contains('conda') || prof.contains('mamba')) return 'conda (NOT pinned: another run can resolve other builds)'
+        return prof ?: 'unknown'
+    }
+
+    static void writeRunInfo(def input) {
+        try {
+            def session = nextflow.Global.session
+            def wf = session?.workflowMetadata
+            String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern('yyyy-MM-dd_HHmm'))
+            Path dir = outdir().resolve("pipeline_info/run_info/${stamp}_${wf?.runName ?: 'run'}")
+            Files.createDirectories(dir)
+            Files.write(dir.resolve('command.txt'), ((wf?.commandLine ?: '') + '\n').getBytes('UTF-8'))
+            Map p = new TreeMap(session?.params ?: [:])
+            Files.write(dir.resolve('params.json'), groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(p.collectEntries { k, v -> [k, v?.toString()] })).getBytes('UTF-8'))
+            Path sheet = input ? Paths.get(input.toString()).toAbsolutePath() : null
+            if (sheet && Files.isRegularFile(sheet)) Files.copy(sheet, dir.resolve('samplesheet' + (sheet.fileName.toString().endsWith('.tsv') ? '.tsv' : '.csv')), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            String projectDir = (session?.baseDir ?: Paths.get('.')).toString()
+            String commit = git(projectDir, ['rev-parse', 'HEAD'])
+            String branch = git(projectDir, ['rev-parse', '--abbrev-ref', 'HEAD'])
+            String dirty = git(projectDir, ['status', '--porcelain', '--untracked-files=no'])
+            Files.write(dir.resolve('pipeline.txt'), ([
+                "pipeline folder: ${projectDir}",
+                "version: ${wf?.manifest?.version ?: '-'}",
+                "git commit: ${commit ?: 'unknown (not a git clone)'}${branch ? " (${branch})" : ''}",
+                dirty ? "local changes (not committed):\n${dirty}" : 'local changes: none',
+                "Nextflow: ${wf?.nextflow?.version ?: '-'}",
+                "profile: ${wf?.profile ?: '-'}",
+                "started in: ${wf?.launchDir ?: '-'}",
+                "work folder: ${wf?.workDir ?: '-'}",
+                "resumed: ${wf?.resume ? 'yes' : 'no'}",
+                '',
+                // The machine decides the core count of any step that is not pinned, and several tools give a
+                // different answer at a different core count. Two runs of the same data that disagree are compared
+                // against these lines first.
+                'machine:',
+                "  host: ${hostName()}",
+                "  cores visible to Nextflow: ${Runtime.runtime.availableProcessors()}",
+                "  max_cpus / max_memory: ${session?.params?.max_cpus ?: 'not set (the machine decides)'} / ${session?.params?.max_memory ?: 'not set (the machine decides)'}",
+                "  assembly_cpus / pinned_cpus: ${session?.params?.assembly_cpus ?: '-'} / ${session?.params?.pinned_cpus ?: '-'}",
+                "  software: ${softwareKind(wf)}",
+            ].join('\n') + '\n').getBytes('UTF-8'))
+        } catch (Throwable e) {
+            log.warn("RunReport: run record not written (${e.class.simpleName}: ${e.message})")
+        }
+    }
+
+    private static String git(String dir, List<String> args) {
+        try {
+            Process p = new ProcessBuilder(['git', '-C', dir] + args).redirectErrorStream(true).start()
+            String out = p.inputStream.getText('UTF-8').trim()
+            return p.waitFor() == 0 ? out : null
+        } catch (Throwable ignored) { return null }
+    }
+
+    /** true once checkStudy() passed and the run record was written: only then do the end-of-run reports belong anywhere */
+    static boolean realRun() { Files.isDirectory(outdir().resolve('pipeline_info/run_info')) }
+
     static void onComplete() {
+        if (!realRun()) return      // --help, a samplesheet draft, or a run stopped by the --study checks
         def lines = []
         try { lines << "Run performance: ${writePerformance()}" } catch (Throwable e) { log.warn("RunReport: run performance report not written (${e.class.simpleName}: ${e.message})") }
         try { lines << "Results overview: ${writeResults()}" } catch (Throwable e) { log.warn("RunReport: results overview not written (${e.class.simpleName}: ${e.message})") }

@@ -54,11 +54,14 @@ nextflow run main.nf -profile test_stub -stub
 nextflow run main.nf -profile test,truba,singularity --truba_queue debug
 ```
 
-**Your own data.** Make a samplesheet ([assets/samplesheet_example.csv](../assets/samplesheet_example.csv); runs of one person share the same `sample` name) and a parameter file from [assets/params_example.yaml](../assets/params_example.yaml) (your paths instead of `YOUR_USER`). Keep both outside git (`git pull` never touches them), and keep a copy elsewhere. Then:
+**Your own data.** Make a samplesheet ([assets/samplesheet_example.csv](../assets/samplesheet_example.csv); runs of one person share the same `sample` name) and a parameter file from [assets/params_example.yaml](../assets/params_example.yaml) (your paths instead of `YOUR_USER`, and a `study` name). Keep both outside git, and keep a copy elsewhere; each run also copies them into its results. Then, from the pipeline folder:
 
 ```bash
-nextflow run main.nf -profile truba,singularity -params-file my_params.yaml -w /arf/scratch/$USER/autoshotgun_work -resume
+cd /arf/scratch/$USER/autoshotgun
+nextflow run main.nf -profile truba,singularity -params-file my_params.yaml -resume
 ```
+
+The results go to `results/<study>/` and the intermediate files to `work/`, both in the pipeline folder (in scratch).
 
 ## 2. Keeping a run alive when the SSH session ends
 
@@ -100,7 +103,7 @@ Submit it from the autoshotgun folder. Everything after the script name is passe
 
 ```bash
 cd /arf/scratch/$USER/autoshotgun
-sbatch truba/run_on_debug.sh -profile truba,singularity --truba_queue debug --input samplesheet.csv --outdir results ...
+sbatch truba/run_on_debug.sh -profile truba,singularity --input samplesheet.csv --study guvercin ...
 squeue -u $USER                  # autoshotgun_nf (Nextflow), the next round (waiting: Dependency) and the tool jobs
 tail -f autoshotgun_nf_*.log     # Nextflow's output, one log file per round
 ```

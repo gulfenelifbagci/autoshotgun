@@ -15,13 +15,16 @@ def helpMessage() {
     autoshotgun ${workflow.manifest.version}
 
     nextflow run main.nf -profile singularity \\
-        --input samplesheet.csv --outdir results \\
+        --input samplesheet.csv --study my_study \\
         --host_fasta GRCh38.fa.gz --metaphlan_db db/metaphlan --checkm2_db db/checkm2/uniref100.KO.1.dmnd ...
 
     Required
       --input            Samplesheet (CSV/TSV: sample,fastq_1,fastq_2[,run,md5_1,md5_2,other columns]).
                          Rows with the same sample are runs of that sample and are joined.
                          A folder of FASTQ files instead: writes a samplesheet to check and stops.
+      --study            Name of this study (letters, digits, . _ -). Results: results/<study>/ in the
+                         pipeline folder, whatever folder you start from. Start from the pipeline folder,
+                         so that -resume finds the run.
 
     Databases (a step whose database is not given is skipped; see docs/databases.md)
       --host_fasta            Host genome FASTA (or a minimap2 .mmi index)   -> host removal
@@ -35,12 +38,27 @@ def helpMessage() {
       --card_db               CARD data folder                               -> resistance genes on all contigs
       --genomad_db            geNomad database folder                        -> plasmids, viruses
       --dbcan_db              dbCAN database folder (with --run_dbcan)       -> CAZymes
+      --eggnog_db             eggNOG-mapper data folder (with --run_eggnog)  -> COG, GO, EC, KEGG of the MAGs
+      --contaminant_fasta     Extra sequences to remove with the host        -> PhiX174 is already included
 
-    Switches
-      --skip_host_removal     Reads are not from a host (or host reads were already removed)
-      --skip_assembly         Read-based analysis only
+    Modules (each can be switched off; its database is then not needed)
+      --skip_host_removal     Host read removal (reads are not from a host, or already cleaned)
+      --skip_phix             Removal of the PhiX174 control library Illumina adds to most runs
+      --skip_metaphlan        MetaPhlAn species profile, and HUMAnN
+      --skip_humann           HUMAnN gene families and pathways
+      --skip_assembly         Assembly and everything built on it (read-based analysis only)
+      --skip_mags             Binning and every MAG step
+      --skip_taxonomy         GTDB-Tk taxonomy of the MAGs, and the tree
+      --skip_tree             The MAG tree only
+      --skip_resistome        Antibiotic resistance genes (CARD on contigs, AMRFinderPlus on MAGs)
+      --skip_mobile_elements  Plasmid and virus contigs (geNomad)
+      --run_dbcan             CAZymes of the MAGs (off unless asked for; needs --dbcan_db)
+      --run_eggnog            eggNOG-mapper on the MAG proteins (off unless asked for; needs --eggnog_db)
+      --trimmer               fastp (finds the adapter itself) or trimmomatic            [${params.trimmer}]
+      --assembler             metaspades (longer contigs) or megahit (much faster)       [${params.assembler}]
+      --assembly_cpus         Cores for the assembly; fixed so a rerun gives the same contigs [${params.assembly_cpus}]
+      --pinned_cpus           Cores for CheckM2, IQ-TREE, dbCAN, CARD, CoverM, DAS Tool   [${params.pinned_cpus}]
       --binning_coverage      multi (every sample's reads on every assembly) or single   [${params.binning_coverage}]
-      --outdir                Output folder                                              [${params.outdir}]
       --max_cpus / --max_memory   Upper limits for one task                [all of the machine running Nextflow]
 
     TRUBA (-profile truba; README "Running on TRUBA", docs/truba.md):
@@ -211,24 +229,70 @@ def dbOrNull(p) {
     return p ? file(p, checkIfExists: true) : null
 }
 
+// --study: required for a run; results go to results/<study>/ in the pipeline folder (nextflow.config).
+// Also warns when Nextflow is started outside the pipeline folder (-resume then does not find the run), when the
+// pipeline folder is in TRUBA's small home, and when the study's results folder already holds a finished run.
+def checkStudy() {
+    if (!params.study)
+        error "--study is required: a short name for this study (letters, digits, . _ -), e.g. --study guvercin. " +
+              "Results go to results/<study>/ in the pipeline folder (${projectDir}/results/)."
+    if (!(params.study.toString() ==~ /[A-Za-z0-9][A-Za-z0-9._-]*/))
+        error "--study '${params.study}': use letters, digits, '.', '_' or '-' only, starting with a letter or digit (no spaces)"
+    def expected = file("${projectDir}/results/${params.study}").toAbsolutePath().normalize()
+    if (file(params.outdir).toAbsolutePath().normalize() != expected)
+        error "--outdir is not used: results always go to results/<study>/ in the pipeline folder (here: ${expected}). " +
+              "Choose the folder with --study instead."
+    if (workflow.launchDir.toAbsolutePath().normalize() != projectDir.toAbsolutePath().normalize())
+        log.warn "Nextflow was started in ${workflow.launchDir}, not in the pipeline folder ${projectDir}. Results still go to ${expected}, " +
+                 "but -resume only finds this run when it is started from the same folder again. Next time: cd ${projectDir} first."
+    if (projectDir.toString().startsWith('/arf/home/'))
+        log.warn "The pipeline folder is in TRUBA's home (${projectDir}), whose quota is small: results and work/ will fill it. Clone the pipeline into /arf/scratch/\$USER instead."
+    if (!workflow.resume && file("${expected}/pipeline_info/trace.tsv").exists())
+        log.warn "results/${params.study}/ already holds a run of this study; files with the same name will be replaced. Use -resume to continue that run, or another --study name for a separate run."
+    log.info "Study ${params.study}: results in ${expected}"
+
+    // Containers carry an exact, frozen set of tools; a conda environment file only names versions, and the solver
+    // can pick other builds on another day or another machine. Two runs meant to be compared must not differ here.
+    if (workflow.profile?.contains('conda') || workflow.profile?.contains('mamba'))
+        log.warn "Running with a conda profile. Conda does not pin the tools: a later run, or a run on another machine, " +
+                 "can resolve different builds and give different results. For runs you will compare with each other, " +
+                 "use -profile apptainer (or singularity/docker); the image fixes every tool version."
+    if (!params.max_cpus)
+        log.warn "--max_cpus is not set, so the machine's core count decides how many cores each unpinned step gets. " +
+                 "metaSPAdes and CheckM2 are pinned (--assembly_cpus, --pinned_cpus) and are not affected; other steps " +
+                 "may still differ between machines. Set --max_cpus for runs you will compare."
+}
+
 // Which steps run with the databases given; printed once at the start
 def stepPlan() {
     def skipped = []
     if (params.skip_host_removal)          skipped << 'host removal (--skip_host_removal)'
     else if (!params.host_fasta)           skipped << 'host removal (no --host_fasta)'
-    if (!params.metaphlan_db)              skipped << 'MetaPhlAn and HUMAnN (no --metaphlan_db)'
+    if (params.skip_metaphlan)             skipped << 'MetaPhlAn and HUMAnN (--skip_metaphlan)'
+    else if (!params.metaphlan_db)         skipped << 'MetaPhlAn and HUMAnN (no --metaphlan_db)'
+    else if (params.skip_humann)           skipped << 'HUMAnN (--skip_humann)'
     else if (!(params.humann_nucleotide_db && params.humann_protein_db)) skipped << 'HUMAnN (needs --humann_nucleotide_db and --humann_protein_db)'
     if (params.skip_assembly)              skipped << 'assembly, binning and all MAG/contig steps (--skip_assembly)'
     else {
-        if (!params.checkm2_db)            skipped << 'CheckM2 and all MAG steps after binning (no --checkm2_db)'
+        if (params.skip_mags)              skipped << 'binning and all MAG steps (--skip_mags)'
+        else if (!params.checkm2_db)       skipped << 'CheckM2 and all MAG steps after binning (no --checkm2_db)'
         else {
-            if (!params.gtdbtk_db)         skipped << 'GTDB-Tk taxonomy and tree (no --gtdbtk_db)'
-            if (!params.amrfinder_db)      skipped << 'AMRFinderPlus (no --amrfinder_db)'
+            if (params.skip_taxonomy)      skipped << 'GTDB-Tk taxonomy and tree (--skip_taxonomy)'
+            else if (!params.gtdbtk_db)    skipped << 'GTDB-Tk taxonomy and tree (no --gtdbtk_db)'
+            else if (params.skip_tree)     skipped << 'MAG tree (--skip_tree)'
+            if (params.skip_resistome)     skipped << 'AMRFinderPlus (--skip_resistome)'
+            else if (!params.amrfinder_db) skipped << 'AMRFinderPlus (no --amrfinder_db)'
             if (params.run_dbcan && !params.dbcan_db) skipped << 'dbCAN (--run_dbcan without --dbcan_db)'
+            if (params.run_eggnog && !params.eggnog_db) skipped << 'eggNOG-mapper (--run_eggnog without --eggnog_db)'
         }
-        if (!params.card_db)               skipped << 'contig-level CARD search (no --card_db)'
-        if (!params.genomad_db)            skipped << 'geNomad (no --genomad_db)'
+        if (params.skip_resistome)         skipped << 'contig-level CARD search (--skip_resistome)'
+        else if (!params.card_db)          skipped << 'contig-level CARD search (no --card_db)'
+        if (params.skip_mobile_elements)   skipped << 'geNomad (--skip_mobile_elements)'
+        else if (!params.genomad_db)       skipped << 'geNomad (no --genomad_db)'
     }
+    if (params.skip_phix)                  skipped << 'PhiX174 removal (--skip_phix)'
     if (skipped) log.warn "Steps skipped in this run:\n  - ${skipped.join('\n  - ')}"
     if (!(params.binning_coverage in ['multi', 'single'])) error "--binning_coverage must be 'multi' or 'single'"
+    if (!(params.trimmer in ['fastp', 'trimmomatic'])) error "--trimmer must be 'fastp' or 'trimmomatic'"
+    if (!(params.assembler in ['metaspades', 'megahit'])) error "--assembler must be 'metaspades' or 'megahit'"
 }

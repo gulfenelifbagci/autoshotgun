@@ -37,6 +37,7 @@ process GTDBTK_CLASSIFY {
     "${task.process}":
         gtdbtk: \$(gtdbtk --version 2>&1 | grep -oE 'version [0-9.]+' | head -1 | sed 's/version //')
         gtdb_release: \$(cat \$GTDBTK_DATA_PATH/metadata/metadata.txt 2>/dev/null | grep -m1 -i version | sed 's/.*=//' || echo unknown)
+        gtdbtk_db: \$(db_version.sh ${db})
     END_VERSIONS
     """
 

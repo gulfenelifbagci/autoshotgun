@@ -1,40 +1,111 @@
-# Example parameter file for autoshotgun: copy it, change the paths, then run
+# autoshotgun parameter file: every setting of a run in one place.
+#
+# Copy it (e.g. to my_params.yaml, outside the pipeline folder or anywhere git does not track), fill in the paths,
+# switch modules on or off below, then run from the pipeline folder:
+#
+#   cd /arf/scratch/$USER/autoshotgun
 #   nextflow run main.nf -profile truba,singularity -params-file my_params.yaml -resume
-# Replace YOUR_USER with your TRUBA user name (or use your own paths on another machine).
-# A database that is left out (or commented out) skips its step; the skipped steps are listed at the start of the run.
-# How to download each database: docs/databases.md
+#
+# Left unchanged, every value below is the pipeline's default; only the paths and the study name are yours.
+# -profile and -resume are Nextflow options, not parameters: they stay on the command line.
+# A value given on the command line (e.g. --skip_tree true) overrides this file for that run.
+# Each run copies the parameters it used to results/<study>/pipeline_info/run_info/.
+# Every parameter is explained in the README ("Parameters").
 
-# ---- input and output ----
-input:  /arf/scratch/YOUR_USER/project/samplesheet.csv     # see assets/samplesheet_example.csv
-outdir: /arf/scratch/YOUR_USER/project/autoshotgun_results
+# =====================================================================================================================
+# Input and study
+# =====================================================================================================================
+input: /arf/scratch/YOUR_USER/project/samplesheet.csv    # samplesheet (assets/samplesheet_example.csv)
+study: my_study                                          # results go to results/my_study/ in the pipeline folder
+                                                         # (letters, digits, . _ -; a new analysis gets a new name)
 
-# ---- TRUBA queue (-profile truba): debug (4 h limit, starts at once) or hamsi (long, may wait) ----
-truba_queue: debug
+# =====================================================================================================================
+# Modules: true = switched off. A switched-off module needs no database.
+# A module whose database is not given below is skipped as well; the start of the run lists every skipped module.
+# =====================================================================================================================
+skip_host_removal:    false   # host read removal (true: reads are not from a host, or already cleaned)
+skip_metaphlan:       false   # MetaPhlAn species profile, and HUMAnN (which needs it)
+skip_humann:          false   # HUMAnN gene families and pathways
+skip_assembly:        false   # assembly and everything built on it (true: read-based analysis only)
+skip_mags:            false   # binning and every MAG step (CheckM2, GTDB-Tk, dRep, CoverM, tree, AMRFinderPlus, dbCAN)
+skip_taxonomy:        false   # GTDB-Tk taxonomy of the MAGs, and the tree
+skip_tree:            false   # the MAG tree only
+skip_resistome:       false   # antibiotic resistance genes: CARD on all contigs, AMRFinderPlus on the MAGs
+skip_mobile_elements: false   # plasmid and virus contigs (geNomad)
+skip_phix:            false   # removal of the PhiX174 control library Illumina adds to most runs
+run_dbcan:            false   # CAZymes of the MAGs: off unless true (needs dbcan_db)
+run_eggnog:           false   # eggNOG-mapper on the MAG proteins: COG, GO, EC and KEGG (needs eggnog_db)
+binning_coverage:     multi   # multi: every sample's reads on every assembly (more, better MAGs); single: own reads only
+trimmer:              fastp   # fastp: finds the adapter itself and trims poly-G; trimmomatic: to repeat an older study
+assembler:            metaspades   # metaspades: longer contigs; megahit: much faster and lighter, shorter contigs
 
-# ---- host removal (human): a FASTA (.fa/.fa.gz) or a minimap2 index (.mmi) ----
-host_fasta: /arf/scratch/YOUR_USER/db/host_reference/human_GRCh38.mmi
+# Cores of the steps whose RESULT changes with the core count. Keep one value for a whole study, on every machine.
+assembly_cpus:        20      # metaSPAdes / MEGAHIT: a different core count gives a different assembly
+pinned_cpus:          20      # CheckM2, IQ-TREE, dbCAN, CARD, CoverM, DAS Tool, eggNOG-mapper
 
-# ---- read-based: MetaPhlAn 4 and HUMAnN 3.9 ----
+# =====================================================================================================================
+# Databases (docs/databases.md). Replace YOUR_USER; delete a line, or switch its module off above, to skip its step.
+# =====================================================================================================================
+host_fasta:           /arf/scratch/YOUR_USER/db/host_reference/human_GRCh38.mmi   # FASTA (.fa/.fa.gz) or minimap2 index (.mmi)
 metaphlan_db:         /arf/scratch/YOUR_USER/db/metaphlan
+metaphlan_index:      mpa_vJun23_CHOCOPhlAnSGB_202403                              # the index HUMAnN 3.9 needs
 humann_nucleotide_db: /arf/scratch/YOUR_USER/db/humann/chocophlan
 humann_protein_db:    /arf/scratch/YOUR_USER/db/humann/uniref
 humann_utility_db:    /arf/scratch/YOUR_USER/db/humann/utility_mapping
+checkm2_db:           /arf/scratch/YOUR_USER/db/checkm2/CheckM2_database/uniref100.KO.1.dmnd
+gtdbtk_db:            /arf/scratch/YOUR_USER/db/gtdbtk                              # unpacked release (folder with taxonomy/)
+amrfinder_db:         /arf/scratch/YOUR_USER/db/amrfinderplus/latest
+card_db:              /arf/scratch/YOUR_USER/db/card
+genomad_db:           /arf/scratch/YOUR_USER/db/genomad_db
+dbcan_db:             /arf/scratch/YOUR_USER/db/dbcan
+eggnog_db:            /arf/scratch/YOUR_USER/db/eggnog                              # ~50 GB; only with run_eggnog: true
+contaminant_fasta:    null                                                          # extra sequences to remove with the host; PhiX is already included
 
-# ---- MAG quality and taxonomy ----
-checkm2_db: /arf/scratch/YOUR_USER/db/checkm2/CheckM2_database/uniref100.KO.1.dmnd
-gtdbtk_db:  /arf/scratch/YOUR_USER/db/gtdbtk                 # unpacked release (folder containing taxonomy/)
+# =====================================================================================================================
+# TRUBA (-profile truba; README "Running on TRUBA")
+# =====================================================================================================================
+truba_queue:        debug                     # every step starts here; barbun / hamsi / orfoz: every step on that queue
+truba_escalate:     true                      # false: no step ever goes to a long queue
+truba_long_queues:  barbun,orfoz,hamsi        # long queues compared when a step does not fit on debug
+truba_queue_shapes: barbun:20:9500,hamsi:56:3400,orfoz:56:2170,orfoz:112:2170   # queue:cores per job:max MB per core
 
-# ---- antibiotic resistance ----
-amrfinder_db: /arf/scratch/YOUR_USER/db/amrfinderplus/latest
-card_db:      /arf/scratch/YOUR_USER/db/card
+# =====================================================================================================================
+# Analysis settings. Decimals are quoted on purpose: unquoted, YAML gives Nextflow another number type than the
+# default, and -resume would then run those steps again although the value is the same. These decide what counts as a MAG, an ARG or a species: change one only on purpose,
+# use the same values for every sample of a study, and report a change in your methods (docs/methods.md).
+# =====================================================================================================================
+fastp_quality:       15                # a base below this counts as unqualified
+fastp_min_len:       36                # shorter reads are dropped
+fastp_cut_window:    4                 # sliding window, as in trim_slidingwindow
+fastp_cut_quality:   15                # mean quality the window must reach
+adapters:            NexteraPE-PE.fa   # trimmer: trimmomatic only. Adapter file name, or a path to your own FASTA
+trim_illuminaclip:   "2:30:10"         # trimmer: trimmomatic only
+trim_leading:        3                 # trimmer: trimmomatic only
+trim_trailing:       3                 # trimmer: trimmomatic only
+trim_slidingwindow:  "4:15"            # trimmer: trimmomatic only
+trim_minlen:         36                # trimmer: trimmomatic only
+min_contig_len:      2000              # shortest contig used for binning
+genomad_min_len:     0                 # 0 = every contig goes to geNomad; raise only to save time
+metabat_min_contig:  2000
+concoct_chunk:       10000
+dastool_score:       "0.5"
+hq_completeness:     90                # high-quality MAG: completeness > 90 % and contamination < 5 % (MIMAG)
+hq_contamination:    5
+mq_completeness:     50                # medium-quality MAG: completeness >= 50 % and contamination < 10 % (MIMAG)
+mq_contamination:    10
+drep_ani:            "0.95"             # one species cluster
+coverm_min_identity: 95
+coverm_min_aligned:  75
+card_identity:       70
+card_query_cover:    70                # at least this much of the protein must align to count as a CARD hit
+card_evalue:         "0.00001"         # 1e-5, written out (and quoted) so the command is exactly the default one
+card_whole_gene:     80
+gtdbtk_pplacer_cpus: 1
+seed:                42
 
-# ---- plasmids and viruses (geNomad) ----
-genomad_db: /arf/scratch/YOUR_USER/db/genomad_db
-
-# ---- CAZymes (dbCAN): needs both lines ----
-dbcan_db:  /arf/scratch/YOUR_USER/db/dbcan
-run_dbcan: true
-
-# ---- optional: any setting from nextflow.config can be changed here, e.g. ----
-# trim_minlen: 50
-# min_contig_len: 1500
+# =====================================================================================================================
+# Other
+# =====================================================================================================================
+publish_dir_mode: copy
+# Not here on purpose: max_cpus, max_memory, max_time. Their defaults depend on the profile (with -profile truba:
+# 112 cores, 243 GB, 72 h). A value in this file would override the profile and could cut TRUBA jobs short.

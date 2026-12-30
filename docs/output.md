@@ -1,9 +1,9 @@
 # Output
 
-Everything is written to `--outdir` (default `results/`). Start with the [summary tables](#summary); the other folders hold the output of each step, in the order the pipeline runs them.
+Everything is written to `results/<study>/` in the pipeline folder (`--study`; README "Where results go"). Start with the [summary tables](#summary); the other folders hold the output of each step, in the order the pipeline runs them.
 
 ```
-results/
+results/<study>/
   summary/          the main tables: one row per MAG, species, gene or sample        ← start here
   multiqc/          multiqc_report.html: QC of every step, MAGs per sample, ARG locations, software versions
   reads/            read preparation: joined runs, trimming, host removal
@@ -14,7 +14,7 @@ results/
   mags/             HQ/MQ MAGs and everything computed on them
   contig_args/      CARD hits on all contigs
   mobile_elements/  geNomad plasmids and viruses
-  pipeline_info/    software versions, Nextflow reports, run_performance.html
+  pipeline_info/    software versions, Nextflow reports, run_performance.html; run_info/: how each launch was started
 ```
 
 Two reports are written at the end of every run, as HTML (open in a browser) and Markdown (readable with `less` on the cluster):
@@ -43,7 +43,7 @@ Extra samplesheet columns (e.g. `group`, `sex`, `age`) appear right after `Sampl
 ## MultiQC report
 
 `multiqc/multiqc_report.html`, one page for the whole run:
-- FastQC at all three stages, Trimmomatic, metaQUAST, Bowtie2
+- FastQC before and after cleaning, fastp (or Trimmomatic), metaQUAST, Bowtie2
 - the per-sample summary (with your samplesheet metadata columns), MAGs per sample, where the ARGs found on contigs are (in a MAG, unbinned, on a short contig)
 - **Software versions**: every tool, per step
 
@@ -52,8 +52,8 @@ Extra samplesheet columns (e.g. `group`, `sex`, `age`) appear right after `Sampl
 *Subworkflow `READ_PREPARATION`.*
 
 - **`reads/prepare/<sample>_reads.tsv`**: runs joined, read pairs, number of MD5 sums checked
-- **`reads/trimmomatic/*.log`**: Trimmomatic log per sample
-- **`reads/host_removal/<sample>_host_removal.tsv`**: read pairs before and after host removal, % host
+- **`reads/fastp/<sample>_fastp.{json,html}`**: fastp report per sample, before and after trimming (`reads/trimmomatic/*.log` with `--trimmer trimmomatic`)
+- **`reads/host_removal/<sample>_host_removal.tsv`**: read pairs before and after cleaning, % removed, and the reads that mapped to PhiX and to the host counted apart
 - **`host_index/host.mmi`**: the minimap2 index built from `--host_fasta`. Pass this file as `--host_fasta` in later runs to skip building it again.
 - **`qc/fastqc/{raw,trimmed,clean}/`**: FastQC reports after joining runs, after trimming and after host removal. `clean` is what every later step uses.
 
