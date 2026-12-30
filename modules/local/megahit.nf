@@ -22,7 +22,10 @@ process MEGAHIT {
     path 'versions.yml'                           , emit: versions
 
     script:
-    def mem = Math.max(1, (task.memory.toGiga() * 0.9) as int)
+    // task.memory is null when the memory is asked for per node in clusterOptions instead of per CPU
+    // (conf/truba.config: '--mem=120G'); fall back to that same figure. See lib/TrubaQueue.groovy memory().
+    def memGb = task.memory ? task.memory.toGiga() : 120
+    def mem = Math.max(1, (memGb * 0.9) as int)
     """
     megahit -1 ${reads[0]} -2 ${reads[1]} -o out -t ${task.cpus} -m \$(( ${mem} * 1000000000 )) --min-contig-len 200
 
