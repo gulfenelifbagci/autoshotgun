@@ -20,8 +20,15 @@ process GENOMAD {
     path 'versions.yml'                  , emit: versions
 
     script:
+    // --genomad_min_len 0 (the default) gives geNomad every contig. geNomad already guards itself on short
+    // sequences: below 2.5 kb it demands a virus hallmark gene before it calls one. Raising the cut-off only
+    // saves time, and it costs the plasmid/virus call of exactly the short contigs most ARGs sit on.
+    def min_len = (params.genomad_min_len ?: 0) as int
+    def select = min_len > 0
+        ? "awk -v m=${min_len} 'BEGIN {RS = \">\"; ORS = \"\"} NR > 1 { n = split(\$0, l, \"\\n\"); s = \"\"; for (i = 2; i <= n; i++) s = s l[i]; if (length(s) >= m) print \">\" \$0 }' ${contigs} > ${meta.id}.fna"
+        : "ln -s ${contigs} ${meta.id}.fna"
     """
-    ln -s ${contigs} ${meta.id}.fna
+    ${select}
     genomad end-to-end --cleanup --splits 8 --threads ${task.cpus} ${meta.id}.fna out ${db}
     cp out/${meta.id}_summary/${meta.id}_plasmid_summary.tsv ${meta.id}_plasmid_summary.tsv
     cp out/${meta.id}_summary/${meta.id}_virus_summary.tsv ${meta.id}_virus_summary.tsv

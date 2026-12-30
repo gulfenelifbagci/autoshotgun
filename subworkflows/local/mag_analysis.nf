@@ -10,6 +10,7 @@
  *   PRODIGAL_MAGS    genes and proteins of every MAG
  *   AMRFINDER        resistance genes and point mutations           (with --amrfinder_db)
  *   DBCAN            CAZymes                                        (with --run_dbcan and --dbcan_db)
+ *   EGGNOG_MAPPER    functional annotation, KEGG included           (with --run_eggnog and --eggnog_db)
  *
  * Called only with --checkm2_db.
  */
@@ -24,6 +25,7 @@ include { IQTREE          } from '../../modules/local/iqtree'
 include { PRODIGAL_MAGS   } from '../../modules/local/prodigal_mags'
 include { AMRFINDER       } from '../../modules/local/amrfinder'
 include { DBCAN           } from '../../modules/local/dbcan'
+include { EGGNOG_MAPPER   } from '../../modules/local/eggnog_mapper'
 include { dbOrNull        } from './utils_autoshotgun'
 
 workflow MAG_ANALYSIS {
@@ -76,6 +78,11 @@ workflow MAG_ANALYSIS {
         DBCAN(PRODIGAL_MAGS.out.faa, dbOrNull(params.dbcan_db))
         ch_versions = ch_versions.mix(DBCAN.out.versions)
         ch_summary = ch_summary.mix(DBCAN.out.overview)
+    }
+    if (params.run_eggnog && params.eggnog_db) {
+        EGGNOG_MAPPER(PRODIGAL_MAGS.out.faa, dbOrNull(params.eggnog_db))
+        ch_versions = ch_versions.mix(EGGNOG_MAPPER.out.versions)
+        ch_summary = ch_summary.mix(EGGNOG_MAPPER.out.summary)
     }
 
     emit:
