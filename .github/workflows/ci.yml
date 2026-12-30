@@ -61,9 +61,12 @@ jobs:
         run: |
           for f in summary/mag_catalog.tsv summary/species_clusters.tsv summary/card_hits.tsv summary/sample_summary.tsv \
                    pipeline_info/software_versions.yml multiqc/multiqc_report.html \
-                   summary/results_overview.html pipeline_info/run_performance.html; do
+                   summary/results_overview.html pipeline_info/run_performance.html \
+                   reads/fastp/A_fastp.json mags/eggnog/eggnog_mag_summary.tsv; do
             test -s results/test_stub/$f || { echo "missing: $f"; exit 1; }
           done
+          # PhiX and host are counted apart, in one mapping pass
+          head -1 results/test_stub/summary/sample_summary.tsv | grep -q 'PhiX_reads' || { echo "sample_summary.tsv has no PhiX_reads column"; exit 1; }
       - name: Failed tasks
         if: failure()
         run: bash .github/scripts/report_failed_tasks.sh
@@ -86,6 +89,10 @@ jobs:
           cat results/test/summary/sample_summary.tsv
           # host reads must be gone: every sample keeps < 100 % and > 0 read pairs, and loses some host
           awk -F'\t' 'FNR > 1 && ($4 <= 0 || $4 >= 10) {print "unexpected host %: " $0; bad = 1} END {exit bad}' results/test/reads/host_removal/*_host_removal.tsv
+          # the test data carry no PhiX, so the PhiX count must be 0 while the host count is not
+          awk -F'\t' 'FNR > 1 && ($5 != 0 || $6 <= 0) {print "unexpected PhiX/host read counts: " $0; bad = 1} END {exit bad}' results/test/reads/host_removal/*_host_removal.tsv
+          # fastp is the default trimmer and writes its own report
+          test -s results/test/reads/fastp/T1_fastp.json
           # T1 was given as two runs: they must be joined
           grep -q 'run1,run2' results/test/reads/prepare/T1_reads.tsv
           test -s results/test/multiqc/multiqc_report.html

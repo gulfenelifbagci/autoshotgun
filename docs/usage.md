@@ -98,6 +98,10 @@ Each analysis module can be switched off on its own; its database is then not ne
 | parameter | default | switches off |
 |---|---|---|
 | `--skip_host_removal` | `false` | host read removal: reads are not from a host, or host reads were already removed |
+| `--skip_phix` | `false` | removal of the PhiX174 control library; it is removed in the same pass as the host |
+| `--trimmer` | `fastp` | `fastp` or `trimmomatic` (to repeat a study run before fastp was the default) |
+| `--assembler` | `metaspades` | `metaspades` or `megahit` (much faster and lighter, shorter contigs) |
+| `--run_eggnog` | `false` | eggNOG-mapper on the MAG proteins; needs `--eggnog_db` |
 | `--skip_metaphlan` | `false` | MetaPhlAn species profile, and HUMAnN (which needs it) |
 | `--skip_humann` | `false` | HUMAnN gene families and pathways |
 | `--skip_assembly` | `false` | assembly and everything built on it: read-based analysis only |
@@ -108,7 +112,7 @@ Each analysis module can be switched off on its own; its database is then not ne
 | `--skip_mobile_elements` | `false` | plasmid and virus contigs (geNomad) |
 | `--run_dbcan` | `false` | CAZymes of the MAGs: off unless asked for (needs `--dbcan_db`) |
 | `--binning_coverage` | `multi` | `multi`: every sample's reads mapped to every assembly (more and better MAGs; work grows with samples²); `single`: each sample's own reads only |
-| `--adapters` | `NexteraPE-PE.fa` | a Trimmomatic adapter file name, or a path to your own FASTA |
+| `--adapters` | `NexteraPE-PE.fa` | `--trimmer trimmomatic` only: an adapter file name, or a path to your own FASTA. This file holds the Nextera adapters only, not TruSeq (docs/methods.md). |
 
 ### Resources
 

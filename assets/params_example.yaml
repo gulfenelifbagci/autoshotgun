@@ -32,8 +32,12 @@ skip_taxonomy:        false   # GTDB-Tk taxonomy of the MAGs, and the tree
 skip_tree:            false   # the MAG tree only
 skip_resistome:       false   # antibiotic resistance genes: CARD on all contigs, AMRFinderPlus on the MAGs
 skip_mobile_elements: false   # plasmid and virus contigs (geNomad)
+skip_phix:            false   # removal of the PhiX174 control library Illumina adds to most runs
 run_dbcan:            false   # CAZymes of the MAGs: off unless true (needs dbcan_db)
+run_eggnog:           false   # eggNOG-mapper on the MAG proteins: COG, GO, EC and KEGG (needs eggnog_db)
 binning_coverage:     multi   # multi: every sample's reads on every assembly (more, better MAGs); single: own reads only
+trimmer:              fastp   # fastp: finds the adapter itself and trims poly-G; trimmomatic: to repeat an older study
+assembler:            metaspades   # metaspades: longer contigs; megahit: much faster and lighter, shorter contigs
 
 # =====================================================================================================================
 # Databases (docs/databases.md). Replace YOUR_USER; delete a line, or switch its module off above, to skip its step.
@@ -50,6 +54,8 @@ amrfinder_db:         /arf/scratch/YOUR_USER/db/amrfinderplus/latest
 card_db:              /arf/scratch/YOUR_USER/db/card
 genomad_db:           /arf/scratch/YOUR_USER/db/genomad_db
 dbcan_db:             /arf/scratch/YOUR_USER/db/dbcan
+eggnog_db:            /arf/scratch/YOUR_USER/db/eggnog                              # ~50 GB; only with run_eggnog: true
+contaminant_fasta:    null                                                          # extra sequences to remove with the host; PhiX is already included
 
 # =====================================================================================================================
 # TRUBA (-profile truba; README "Running on TRUBA")
@@ -64,13 +70,18 @@ truba_queue_shapes: barbun:20:9500,hamsi:56:3400,orfoz:56:2170,orfoz:112:2170   
 # default, and -resume would then run those steps again although the value is the same. These decide what counts as a MAG, an ARG or a species: change one only on purpose,
 # use the same values for every sample of a study, and report a change in your methods (docs/methods.md).
 # =====================================================================================================================
-adapters:            NexteraPE-PE.fa   # Trimmomatic adapter file name, or a path to your own FASTA
-trim_illuminaclip:   "2:30:10"
-trim_leading:        3
-trim_trailing:       3
-trim_slidingwindow:  "4:15"
-trim_minlen:         36
+fastp_quality:       15                # a base below this counts as unqualified
+fastp_min_len:       36                # shorter reads are dropped
+fastp_cut_window:    4                 # sliding window, as in trim_slidingwindow
+fastp_cut_quality:   15                # mean quality the window must reach
+adapters:            NexteraPE-PE.fa   # trimmer: trimmomatic only. Adapter file name, or a path to your own FASTA
+trim_illuminaclip:   "2:30:10"         # trimmer: trimmomatic only
+trim_leading:        3                 # trimmer: trimmomatic only
+trim_trailing:       3                 # trimmer: trimmomatic only
+trim_slidingwindow:  "4:15"            # trimmer: trimmomatic only
+trim_minlen:         36                # trimmer: trimmomatic only
 min_contig_len:      2000              # shortest contig used for binning
+genomad_min_len:     0                 # 0 = every contig goes to geNomad; raise only to save time
 metabat_min_contig:  2000
 concoct_chunk:       10000
 dastool_score:       "0.5"

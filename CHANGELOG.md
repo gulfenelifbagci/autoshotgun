@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Preprocessing reworked: fastp, PhiX removal, two FastQC runs
+
+**Breaking:** the default trimmer changed, so every step after trimming has a new task hash. A study started
+before this change does not continue with `-resume`; it starts over. Use `--trimmer trimmomatic` to repeat a
+study exactly as it was run before.
+
+- `--trimmer fastp|trimmomatic`, default `fastp`. fastp reads the adapter off the overlap of the two reads instead of being handed a file, and it trims the poly-G tails two-colour chemistry (NovaSeq, NextSeq) writes. Trimmomatic stays available unchanged.
+  - Why the default moved: `NexteraPE-PE.fa`, the old default adapter file, holds the Nextera transposase sequences only. `docs/methods.md` claimed it also held the TruSeq adapters; it does not. A TruSeq-prepared library trimmed with it kept its adapters, with no error anywhere. The claim is corrected and the file is now `--trimmer trimmomatic` only.
+  - New settings, matching the Trimmomatic ones they replace: `--fastp_quality` (15), `--fastp_min_len` (36), `--fastp_cut_window` (4), `--fastp_cut_quality` (15).
+- PhiX174 is removed by default (`--skip_phix` to keep it). The sequence ships with the pipeline (`assets/contaminants/phix174.fa`, NC_001422.1, 5386 bp) and needs no download. It goes into the same minimap2 index as the host genome, so it costs no extra mapping pass; the primary alignments are counted per reference in that one pass, so `sample_summary.tsv` reports `Host_reads` and `PhiX_reads` apart. `--contaminant_fasta` adds further sequences to the same index.
+  - Only the spike-in is removed. Phages that are part of the community are kept on purpose: they carry resistance genes, prophages sit inside bacterial genomes, and `card_hits.tsv` reports which ARGs sit on a viral contig.
+- Two FastQC runs instead of three. `FASTQC_TRIMMED` is gone: with host removal on it described an intermediate no later step reads, and fastp writes its own before/after report (MultiQC shows it). `FASTQC_CLEAN` now always runs on the reads the rest of the pipeline uses, not only when host removal ran. On the 14-sample run this was 0.95 h and 14 queue jobs.
+
+### eggNOG-mapper: KEGG at genome level
+
+- `--run_eggnog` with `--eggnog_db` runs eggNOG-mapper on the MAG proteins in one pass (as dbCAN does) and writes `mags/eggnog/eggnog_annotations.tsv` plus `eggnog_mag_summary.tsv` (per MAG: annotated proteins and distinct KO, KEGG pathways, KEGG modules, CAZy families, COG categories).
+- This fills a real gap: HUMAnN gives KEGG Orthology for the whole community, and only when `--humann_utility_db` is given, but nothing gave KEGG pathways or modules, and nothing gave function per genome.
+- The README now says plainly that **without `--humann_utility_db` no KEGG/KO table is written at all**.
+
+### Faster for the same result
+
+- `PRODIGAL_CONTIGS` splits the contigs over its cores instead of running on one (3.1 h of the 14-sample run). The result is unchanged: with `-p meta` Prodigal does not train on the input, it scores each sequence against pre-computed profiles, so a contig's genes depend on that contig alone. Verified: split and unsplit runs give identical protein names and sequences.
+- `BOWTIE2_MAP` asks for 16 cores on TRUBA instead of 56. With `--binning_coverage multi` there are n² of these tasks (14 samples = 196); at 56 cores only 4 fitted in the 224-core allowance at once, so the queue set the wall time.
+- `--assembler metaspades|megahit`, default unchanged. MEGAHIT is much faster and far lighter on memory, with shorter contigs; its contig names are rewritten to the SPAdes form the summary reads.
+- `--genomad_min_len` (default `0`, every contig). geNomad already guards itself below 2.5 kb by demanding a virus hallmark gene, so raising this only saves time — and it costs the plasmid/virus call of exactly the short contigs most ARGs sit on.
+
 ### Results always in the pipeline folder; every module can be switched off
 
 - New required parameter `--study`. Results always go to `results/<study>/` in the pipeline folder, wherever the input data are and whichever folder Nextflow is started from; intermediate files to `work/` there. `--outdir` is gone: a run that gives it stops with a message. Each study keeps its own folder; the same name again replaces its files (`-resume` continues it).

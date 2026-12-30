@@ -38,9 +38,12 @@ def helpMessage() {
       --card_db               CARD data folder                               -> resistance genes on all contigs
       --genomad_db            geNomad database folder                        -> plasmids, viruses
       --dbcan_db              dbCAN database folder (with --run_dbcan)       -> CAZymes
+      --eggnog_db             eggNOG-mapper data folder (with --run_eggnog)  -> COG, GO, EC, KEGG of the MAGs
+      --contaminant_fasta     Extra sequences to remove with the host        -> PhiX174 is already included
 
     Modules (each can be switched off; its database is then not needed)
       --skip_host_removal     Host read removal (reads are not from a host, or already cleaned)
+      --skip_phix             Removal of the PhiX174 control library Illumina adds to most runs
       --skip_metaphlan        MetaPhlAn species profile, and HUMAnN
       --skip_humann           HUMAnN gene families and pathways
       --skip_assembly         Assembly and everything built on it (read-based analysis only)
@@ -50,6 +53,9 @@ def helpMessage() {
       --skip_resistome        Antibiotic resistance genes (CARD on contigs, AMRFinderPlus on MAGs)
       --skip_mobile_elements  Plasmid and virus contigs (geNomad)
       --run_dbcan             CAZymes of the MAGs (off unless asked for; needs --dbcan_db)
+      --run_eggnog            eggNOG-mapper on the MAG proteins (off unless asked for; needs --eggnog_db)
+      --trimmer               fastp (finds the adapter itself) or trimmomatic            [${params.trimmer}]
+      --assembler             metaspades (longer contigs) or megahit (much faster)       [${params.assembler}]
       --binning_coverage      multi (every sample's reads on every assembly) or single   [${params.binning_coverage}]
       --max_cpus / --max_memory   Upper limits for one task                [all of the machine running Nextflow]
 
@@ -264,12 +270,16 @@ def stepPlan() {
             if (params.skip_resistome)     skipped << 'AMRFinderPlus (--skip_resistome)'
             else if (!params.amrfinder_db) skipped << 'AMRFinderPlus (no --amrfinder_db)'
             if (params.run_dbcan && !params.dbcan_db) skipped << 'dbCAN (--run_dbcan without --dbcan_db)'
+            if (params.run_eggnog && !params.eggnog_db) skipped << 'eggNOG-mapper (--run_eggnog without --eggnog_db)'
         }
         if (params.skip_resistome)         skipped << 'contig-level CARD search (--skip_resistome)'
         else if (!params.card_db)          skipped << 'contig-level CARD search (no --card_db)'
         if (params.skip_mobile_elements)   skipped << 'geNomad (--skip_mobile_elements)'
         else if (!params.genomad_db)       skipped << 'geNomad (no --genomad_db)'
     }
+    if (params.skip_phix)                  skipped << 'PhiX174 removal (--skip_phix)'
     if (skipped) log.warn "Steps skipped in this run:\n  - ${skipped.join('\n  - ')}"
     if (!(params.binning_coverage in ['multi', 'single'])) error "--binning_coverage must be 'multi' or 'single'"
+    if (!(params.trimmer in ['fastp', 'trimmomatic'])) error "--trimmer must be 'fastp' or 'trimmomatic'"
+    if (!(params.assembler in ['metaspades', 'megahit'])) error "--assembler must be 'metaspades' or 'megahit'"
 }

@@ -22,12 +22,12 @@ Every setting has a fixed, documented default ([why each value](docs/methods.md#
 ## Pipeline overview
 
 ```
-reads       join runs (MD5 + R1/R2 count check) ─ FastQC ─ Trimmomatic ─ FastQC ─ host removal (minimap2) ─ FastQC
+reads       join runs (MD5 + R1/R2 count check) ─ FastQC ─ fastp ─ PhiX + host removal (minimap2) ─ FastQC
 read-based  MetaPhlAn 4 (species) ─ HUMAnN 3 (gene families, pathways, KEGG Orthology)
-assembly    metaSPAdes per sample ─ metaQUAST ─ contigs ≥ 2 kb
+assembly    metaSPAdes (or MEGAHIT) per sample ─ metaQUAST ─ contigs ≥ 2 kb
 binning     every sample's reads on every assembly (bowtie2) ─ MetaBAT2 + MaxBin2 + CONCOCT ─ DAS Tool
 MAGs        CheckM2 ─ MIMAG tiers (HQ/MQ) ─ GTDB-Tk ─ dRep (95 % ANI species) ─ CoverM ─ marker-gene tree (IQ-TREE)
-            ─ AMRFinderPlus (+ species point mutations) ─ dbCAN (optional)
+            ─ AMRFinderPlus (+ species point mutations) ─ dbCAN, eggNOG-mapper (optional)
 contigs     all contigs: CARD homolog search (ARG in a MAG / unbinned / on a short contig) + geNomad (plasmid / virus)
 report      summary tables ─ software versions ─ MultiQC
 ```
@@ -123,13 +123,23 @@ Set them in your parameter file (a copy of [`assets/params_example.yaml`](assets
 | `--metaphlan_db` | MetaPhlAn species profile (HUMAnN reuses it) |
 | `--metaphlan_index` | name of the MetaPhlAn index (default `mpa_vJun23_CHOCOPhlAnSGB_202403`, the one HUMAnN 3.9 needs) |
 | `--humann_nucleotide_db`, `--humann_protein_db` | HUMAnN (both needed) |
-| `--humann_utility_db` | KEGG Orthology tables from HUMAnN |
+| `--humann_utility_db` | KEGG Orthology tables from HUMAnN. **Without it no KEGG/KO table is written at all** — HUMAnN alone gives gene families and MetaCyc pathways, and the KO table needs this mapping folder (3 GB). |
 | `--checkm2_db` | CheckM2, and with it every MAG step after binning |
 | `--gtdbtk_db` | GTDB-Tk taxonomy and the MAG tree |
 | `--amrfinder_db` | AMRFinderPlus on the MAGs |
 | `--card_db` | CARD resistance gene search on all contigs |
 | `--genomad_db` | plasmid and virus contigs |
 | `--dbcan_db` | CAZymes (with `--run_dbcan`) |
+| `--eggnog_db` | eggNOG-mapper on the MAG proteins (with `--run_eggnog`): COG, GO, EC and, at genome level, KEGG pathways and modules. About 50 GB. |
+| `--contaminant_fasta` | further sequences to remove together with the host (other spike-ins, a vector). PhiX174 ships with the pipeline and needs no download. |
+
+**Switches that choose a tool.**
+
+| parameter | default | meaning |
+|---|---|---|
+| `--trimmer` | `fastp` | `fastp` reads the adapter off the overlap of the two reads, so no adapter file is needed, and it trims the poly-G tails two-colour chemistry (NovaSeq, NextSeq) writes. `trimmomatic` keeps the old behaviour, to repeat a study that was run with it. |
+| `--assembler` | `metaspades` | `megahit` is much faster and needs far less memory, at the cost of shorter contigs. Useful for many samples or for a first look. |
+| `--skip_phix` | `false` | PhiX174 is the control library Illumina adds to most runs. It is removed in the same mapping pass as the host, and the two are counted separately in `sample_summary.tsv`. Only this spike-in is removed; phages that are part of the community are kept and labelled by geNomad. |
 
 **Modules.** Every analysis module can be switched off on its own; its database is then not needed. Someone who does not study antibiotic resistance, for example, runs with `--skip_resistome` and downloads neither CARD nor AMRFinderPlus. A module whose database is not given is skipped as well. The skipped modules, and why, are listed at the start of every run.
 
@@ -167,12 +177,16 @@ Set them in your parameter file (a copy of [`assets/params_example.yaml`](assets
 
 | parameter | default | meaning |
 |---|---|---|
-| `--adapters` | `NexteraPE-PE.fa` | Trimmomatic adapter file name, or a path to your own FASTA |
-| `--trim_illuminaclip` | `2:30:10` | Trimmomatic ILLUMINACLIP (seed mismatches : palindrome : simple clip threshold) |
-| `--trim_leading`, `--trim_trailing` | `3`, `3` | cut bases below this quality from the start / end of a read |
-| `--trim_slidingwindow` | `4:15` | cut once the mean quality of 4 bases drops below 15 |
-| `--trim_minlen` | `36` | drop reads shorter than this after trimming (and their pair) |
+| `--fastp_quality` | `15` | a base below this quality counts as unqualified |
+| `--fastp_min_len` | `36` | drop reads shorter than this after trimming (and their pair) |
+| `--fastp_cut_window`, `--fastp_cut_quality` | `4`, `15` | cut from the 3' end once the mean quality of 4 bases drops below 15 |
+| `--adapters` | `NexteraPE-PE.fa` | `--trimmer trimmomatic` only: adapter file name, or a path to your own FASTA |
+| `--trim_illuminaclip` | `2:30:10` | `--trimmer trimmomatic` only: ILLUMINACLIP (seed mismatches : palindrome : simple clip threshold) |
+| `--trim_leading`, `--trim_trailing` | `3`, `3` | `--trimmer trimmomatic` only: cut bases below this quality from the start / end of a read |
+| `--trim_slidingwindow` | `4:15` | `--trimmer trimmomatic` only: cut once the mean quality of 4 bases drops below 15 |
+| `--trim_minlen` | `36` | `--trimmer trimmomatic` only: drop reads shorter than this |
 | `--min_contig_len` | `2000` | shortest contig used for binning |
+| `--genomad_min_len` | `0` | `0` gives geNomad every contig. geNomad already guards itself below 2.5 kb (it demands a virus hallmark gene), so raising this only saves time — and it costs the plasmid/virus call of the short contigs most ARGs sit on. |
 | `--metabat_min_contig` | `2000` | shortest contig MetaBAT2 uses |
 | `--concoct_chunk` | `10000` | CONCOCT cuts contigs into pieces of this length |
 | `--dastool_score` | `0.5` | DAS Tool score threshold for keeping a bin |

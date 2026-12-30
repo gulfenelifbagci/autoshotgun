@@ -43,7 +43,7 @@ Extra samplesheet columns (e.g. `group`, `sex`, `age`) appear right after `Sampl
 ## MultiQC report
 
 `multiqc/multiqc_report.html`, one page for the whole run:
-- FastQC at all three stages, Trimmomatic, metaQUAST, Bowtie2
+- FastQC before and after cleaning, fastp (or Trimmomatic), metaQUAST, Bowtie2
 - the per-sample summary (with your samplesheet metadata columns), MAGs per sample, where the ARGs found on contigs are (in a MAG, unbinned, on a short contig)
 - **Software versions**: every tool, per step
 
@@ -52,8 +52,8 @@ Extra samplesheet columns (e.g. `group`, `sex`, `age`) appear right after `Sampl
 *Subworkflow `READ_PREPARATION`.*
 
 - **`reads/prepare/<sample>_reads.tsv`**: runs joined, read pairs, number of MD5 sums checked
-- **`reads/trimmomatic/*.log`**: Trimmomatic log per sample
-- **`reads/host_removal/<sample>_host_removal.tsv`**: read pairs before and after host removal, % host
+- **`reads/fastp/<sample>_fastp.{json,html}`**: fastp report per sample, before and after trimming (`reads/trimmomatic/*.log` with `--trimmer trimmomatic`)
+- **`reads/host_removal/<sample>_host_removal.tsv`**: read pairs before and after cleaning, % removed, and the reads that mapped to PhiX and to the host counted apart
 - **`host_index/host.mmi`**: the minimap2 index built from `--host_fasta`. Pass this file as `--host_fasta` in later runs to skip building it again.
 - **`qc/fastqc/{raw,trimmed,clean}/`**: FastQC reports after joining runs, after trimming and after host removal. `clean` is what every later step uses.
 
