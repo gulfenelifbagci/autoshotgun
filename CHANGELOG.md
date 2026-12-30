@@ -2,6 +2,77 @@
 
 ## Unreleased
 
+### The same data now give the same answer on another machine
+
+Two runs of the same samples on two computers gave different MAG counts. Nothing was broken: several tools return a
+different result when they are given a different number of cores, and nothing recorded which machine had done what.
+These changes remove the causes the pipeline can control and record the rest.
+
+- **`--assembly_cpus` (20) and `--pinned_cpus` (20).** The steps whose result depends on the core count no longer take
+  it from the machine. metaSPAdes and MEGAHIT use `--assembly_cpus`; CheckM2, IQ-TREE, dbCAN, the CARD search, CoverM,
+  DAS Tool and eggNOG-mapper use `--pinned_cpus`; dRep gets 8 (it kept 1.5 busy). Measured cost on the 14-sample run:
+  about 1.3 h, against a wall-clock gain on TRUBA, where 20-core assemblies fit 11 at a time in the 224-core allowance
+  instead of 4. SPAdes is documented to be non-deterministic across thread counts; CheckM2 decides the HQ/MQ tier.
+- **The pin survives a queue change on TRUBA.** `ext.truba.fixed_cpus` lets only a queue whose job shape has exactly
+  that many cores be used (barbun is 20). If no queue can hold the memory at the pinned core count, the run stops and
+  says which parameter to raise, instead of quietly assembling at another core count.
+- **metaSPAdes checkpoints now record the core count.** A stopped assembly continued at a different `-t` produced an
+  assembly that was neither; it now starts again instead.
+- **`LC_ALL=C` for every task.** The cluster's language setting reaches the containers and decides how the shell
+  expands file lists and how `sort` breaks ties. TRUBA's Turkish locale had already broken two steps.
+- **Table merges take their inputs in sample order.** `collect()` hands files over in the order tasks finish, so the
+  columns of the merged MetaPhlAn and HUMAnN tables used to move between runs.
+- **Database versions are recorded.** Every step that reads a database writes its version into `software_versions.yml`
+  (`bin/db_version.sh`). A run with another GTDB or CARD release gives other taxonomy and other resistance genes, and
+  until now nothing said so.
+- **`run_info/` records the machine**: host, cores, `max_cpus`/`max_memory`, the pins, and whether the tools came from
+  a container or from conda.
+- **A conda profile now warns**, because conda names versions but does not pin builds. So does an unset `--max_cpus`.
+
+### Fixed on TRUBA
+
+- **Per-step settings in `conf/truba.config` were being ignored.** Nextflow gives a selector that matches a process's
+  full name (`AUTOSHOTGUN:ASSEMBLY:METASPADES`) priority over one that matches its short name alone, whatever the
+  order they are written in. Every process here sits in a subworkflow, so the file's catch-all `withName: '.*'` quietly
+  beat the blocks written for single steps. metaSPAdes therefore ran with 3 retries instead of the 8 its comment
+  promised (it left debug while it was still progressing), and its `--mem=120G` on debug never reached SLURM, nor did
+  GTDB-Tk's `--mem=170G` or CoverM's. The five blocks that set the same directives as the catch-all are now written
+  `withName: '(.*:)?NAME'`, and a comment in the file says why. Found by the queue test suite, not on the cluster.
+- **A step whose cores are pinned no longer gets more cores when it runs out of memory.** The retry used to double the
+  core count, because on debug memory comes per core; that moved a pinned step off its core count and so could change
+  its result. It now keeps the cores and asks for the memory per node (`--mem`), which the debug queue allows.
+- **The memory asked for per step was measured, not guessed.** From the 14-sample run: dbCAN 48 GB -> 20 GB (peak
+  9.7 GB), the CARD search 32 -> 8 (1.0 GB), IQ-TREE 40 -> 8 (0.8 GB), DAS Tool 32 -> 8 (2.5 GB), dRep 16 -> 8
+  (0.3 GB). CoverM peaked at 43.8 GB, which is above what 20 cores can be given per core, so it asks per node.
+  At the 20-core pin the old numbers were above what the debug queue can give, and those jobs were refused outright.
+- **When no queue can hold the estimated memory at the pinned core count**, the step now asks for the most that core
+  count can have on the roomiest queue before giving up. The estimate is only twice what the failed attempt had, so it
+  could otherwise overshoot every queue and abandon a step that would have fitted.
+
+### The best CARD hit is now chosen by a written rule
+
+**Changes results.** `card_hits.tsv` will differ from earlier runs: better hits are found, and fragment matches are
+dropped.
+
+- `--max-target-seqs 1` does not return the best hit. DIAMOND applies the limit during the search, ranking candidates
+  by their ungapped extension score, so the best alignment can be thrown away before it is computed; the manual gives
+  no guarantee of consistency and says the top hit can change with this setting.
+- The search now runs at DIAMOND's own default of 25 targets, and the pipeline picks the hit: highest bit score, then
+  lowest e-value, then first accession. The first is the standard definition; the second separates hits whose bit
+  scores only look equal at one decimal; the third breaks a real tie the same way every time.
+- **`--card_query_cover` (70)** is new: a hit must cover at least this much of the protein. A 38 aa alignment to a
+  500 aa protein was being reported as a resistance gene.
+- `--block-size` and `--algo` are fixed, because DIAMOND documents that results differ between their settings.
+- This applies to the CARD search, the one place the pipeline calls DIAMOND itself. dbCAN, eggNOG-mapper and DAS Tool
+  call it inside their own programs and are not affected.
+
+### Documentation
+
+- README: a section on what makes a run reproducible and what is left to the user; why the binning cut-off is 2000 bp,
+  with the thresholds the three binners use; when MEGAHIT is the better assembler.
+- `docs/methods.md`: the best-hit rule and the coverage threshold, with the reasons.
+- `docs/usage.md`: use a container profile for runs you will compare; English-only file names.
+
 ### Preprocessing reworked: fastp, PhiX removal, two FastQC runs
 
 **Breaking:** the default trimmer changed, so every step after trimming has a new task hash. A study started
@@ -23,7 +94,6 @@ study exactly as it was run before.
 
 ### Faster for the same result
 
-- `PRODIGAL_CONTIGS` splits the contigs over its cores instead of running on one (3.1 h of the 14-sample run). The result is unchanged: with `-p meta` Prodigal does not train on the input, it scores each sequence against pre-computed profiles, so a contig's genes depend on that contig alone. Verified: split and unsplit runs give identical protein names and sequences.
 - `BOWTIE2_MAP` asks for 16 cores on TRUBA instead of 56. With `--binning_coverage multi` there are n² of these tasks (14 samples = 196); at 56 cores only 4 fitted in the 224-core allowance at once, so the queue set the wall time.
 - `--assembler metaspades|megahit`, default unchanged. MEGAHIT is much faster and far lighter on memory, with shorter contigs; its contig names are rewritten to the SPAdes form the summary reads.
 - `--genomad_min_len` (default `0`, every contig). geNomad already guards itself below 2.5 kb by demanding a virus hallmark gene, so raising this only saves time — and it costs the plasmid/virus call of exactly the short contigs most ARGs sit on.

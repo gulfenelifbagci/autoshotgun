@@ -33,6 +33,18 @@ class RunReport {
      * At the start of a run: a record of how it was started, in pipeline_info/run_info/<date>_<run name>/, so a results
      * folder says what produced it: the command, every parameter, the samplesheet, the pipeline commit.
      */
+    private static String hostName() {
+        try { return java.net.InetAddress.localHost.hostName } catch (Throwable ignored) { return System.getenv('HOSTNAME') ?: 'unknown' }
+    }
+
+    /** Containers pin every tool; conda resolves afresh and can give another build on another day. */
+    private static String softwareKind(def wf) {
+        String prof = (wf?.profile ?: '') as String
+        for (String k : ['apptainer', 'singularity', 'docker', 'podman']) if (prof.contains(k)) return "${k} (tool versions pinned by the image)"
+        if (prof.contains('conda') || prof.contains('mamba')) return 'conda (NOT pinned: another run can resolve other builds)'
+        return prof ?: 'unknown'
+    }
+
     static void writeRunInfo(def input) {
         try {
             def session = nextflow.Global.session
@@ -59,6 +71,16 @@ class RunReport {
                 "started in: ${wf?.launchDir ?: '-'}",
                 "work folder: ${wf?.workDir ?: '-'}",
                 "resumed: ${wf?.resume ? 'yes' : 'no'}",
+                '',
+                // The machine decides the core count of any step that is not pinned, and several tools give a
+                // different answer at a different core count. Two runs of the same data that disagree are compared
+                // against these lines first.
+                'machine:',
+                "  host: ${hostName()}",
+                "  cores visible to Nextflow: ${Runtime.runtime.availableProcessors()}",
+                "  max_cpus / max_memory: ${session?.params?.max_cpus ?: 'not set (the machine decides)'} / ${session?.params?.max_memory ?: 'not set (the machine decides)'}",
+                "  assembly_cpus / pinned_cpus: ${session?.params?.assembly_cpus ?: '-'} / ${session?.params?.pinned_cpus ?: '-'}",
+                "  software: ${softwareKind(wf)}",
             ].join('\n') + '\n').getBytes('UTF-8'))
         } catch (Throwable e) {
             log.warn("RunReport: run record not written (${e.class.simpleName}: ${e.message})")

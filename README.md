@@ -138,8 +138,29 @@ Set them in your parameter file (a copy of [`assets/params_example.yaml`](assets
 | parameter | default | meaning |
 |---|---|---|
 | `--trimmer` | `fastp` | `fastp` reads the adapter off the overlap of the two reads, so no adapter file is needed, and it trims the poly-G tails two-colour chemistry (NovaSeq, NextSeq) writes. `trimmomatic` keeps the old behaviour, to repeat a study that was run with it. |
-| `--assembler` | `metaspades` | `megahit` is much faster and needs far less memory, at the cost of shorter contigs. Useful for many samples or for a first look. |
+| `--assembler` | `metaspades` | `megahit` is much faster and needs far less memory, at the cost of shorter contigs. Reach for it when a sample does not fit in the memory a queue will give (on TRUBA the ceiling is 243 GB), when many samples need a quick first look, or when speed and memory matter more than contig length. Do not mix the two assemblers inside one study: the assemblies are not comparable. |
 | `--skip_phix` | `false` | PhiX174 is the control library Illumina adds to most runs. It is removed in the same mapping pass as the host, and the two are counted separately in `sample_summary.tsv`. Only this spike-in is removed; phages that are part of the community are kept and labelled by geNomad. |
+
+## Getting the same answer twice
+
+Run the same data twice and the MAG counts may not match to the last genome. That is the tools, not a fault in the
+pipeline: metaSPAdes, CheckM2, IQ-TREE and DIAMOND can all give a slightly different answer when they are given a
+different number of cores, and the HQ/MQ boundary is a hard line that a MAG sitting at 89.9 % completeness can cross
+either way. What the pipeline does is remove every cause it can control.
+
+| | |
+|---|---|
+| `--assembly_cpus` (20) and `--pinned_cpus` (20) | The steps whose result depends on the core count always get the same number, whatever the machine has. On TRUBA the pin survives a move to another queue, so an assembly is never finished partly at one core count and partly at another. |
+| metaSPAdes checkpoints | The stamp of a stopped assembly records the core count; if it changed, the assembly starts again instead of continuing into a mixture. |
+| `LC_ALL=C` | File lists and `sort` order the same way on every machine, whatever language the cluster is set to. |
+| Fixed seeds | MetaBAT2, CONCOCT and IQ-TREE are given `--seed 42`. |
+| Sorted inputs | Table merges take their files in sample order, so columns do not move between runs. |
+| One written rule for the best CARD hit | Bit score, then e-value, then accession (`docs/methods.md`), instead of letting DIAMOND decide. |
+| `run_info/` | Records the machine, the core counts, the profile and every database version, so two runs that disagree can be compared. |
+
+Two things are left to you. Use a container profile (`-profile apptainer`, `singularity` or `docker`) for runs you
+intend to compare: conda only names versions and can resolve different builds on a different day. And keep file and
+sample names to English letters, digits and `. _ -`; other characters depend on the system's language setting.
 
 **Modules.** Every analysis module can be switched off on its own; its database is then not needed. Someone who does not study antibiotic resistance, for example, runs with `--skip_resistome` and downloads neither CARD nor AMRFinderPlus. A module whose database is not given is skipped as well. The skipped modules, and why, are listed at the start of every run.
 
@@ -185,7 +206,31 @@ Set them in your parameter file (a copy of [`assets/params_example.yaml`](assets
 | `--trim_leading`, `--trim_trailing` | `3`, `3` | `--trimmer trimmomatic` only: cut bases below this quality from the start / end of a read |
 | `--trim_slidingwindow` | `4:15` | `--trimmer trimmomatic` only: cut once the mean quality of 4 bases drops below 15 |
 | `--trim_minlen` | `36` | `--trimmer trimmomatic` only: drop reads shorter than this |
-| `--min_contig_len` | `2000` | shortest contig used for binning |
+| `--min_contig_len` | `2000` | shortest contig used for binning (see below) |
+| `--assembly_cpus` | `20` | cores for metaSPAdes / MEGAHIT; fixed so the same reads give the same assembly |
+| `--pinned_cpus` | `20` | cores for CheckM2, IQ-TREE, dbCAN, CARD, CoverM, DAS Tool, eggNOG-mapper |
+| `--card_query_cover` | `70` | least share of the protein that must align for a CARD hit to count |
+
+### Why contigs shorter than 2000 bp are left out of binning
+
+Binning tools group contigs by tetranucleotide composition and by coverage across samples. Both signals need length:
+a short contig's composition is mostly noise, and its coverage rests on few reads. Every binning tool therefore has a
+length cut-off, and the published ones sit between 1000 and 2500 bp.
+
+The pipeline applies **one** cut-off, `--min_contig_len`, with `seqkit seq -m` before the reads are mapped back for
+coverage, so all three binners see exactly the same contigs. That matters because DAS Tool reconciles their three
+answers: if MetaBAT2 were given a stricter cut-off than MaxBin2 and CONCOCT, DAS Tool would be comparing bins built
+from different contig sets. nf-core/mag moved to this same single-filter design for that reason and sets MetaBAT2 to
+its floor so it does not filter a second time. `--metabat_min_contig` should likewise never be set above
+`--min_contig_len`.
+
+Where 2000 comes from: MaxBin2's own minimum is 1000 bp. MetaBAT2 refuses anything under 1500 bp, defaults to 2500 bp
+for its primary pass and afterwards recruits contigs down to 1000 bp into existing bins when coverage data are given.
+CONCOCT states no minimum. nf-core/mag uses 1500 bp. 2000 bp sits inside that band. Lowering it recovers more sequence
+but makes bins less pure; raising it does the opposite. Set it once per study and keep it for every sample.
+
+Known limitation: because the filter runs before mapping, MetaBAT2 never sees the 1000-2000 bp contigs it could
+otherwise have recruited into bins.
 | `--genomad_min_len` | `0` | `0` gives geNomad every contig. geNomad already guards itself below 2.5 kb (it demands a virus hallmark gene), so raising this only saves time — and it costs the plasmid/virus call of the short contigs most ARGs sit on. |
 | `--metabat_min_contig` | `2000` | shortest contig MetaBAT2 uses |
 | `--concoct_chunk` | `10000` | CONCOCT cuts contigs into pieces of this length |

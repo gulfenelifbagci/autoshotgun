@@ -1,11 +1,7 @@
-// Genes on ALL contigs of one assembly (no length filter; -p meta: mixed community), for the contig-level ARG search.
-// The contigs are split into one chunk per core and the chunks run side by side. This changes nothing in the
-// result: with -p meta Prodigal does not train on the input, it scores every sequence against pre-computed
-// profiles, so a contig's genes depend on that contig alone. (With -p single, as in PRODIGAL_MAGS, Prodigal
-// does train on the input, which is why each MAG is given to it whole.)
+// Genes on ALL contigs of one assembly (no length filter; -p meta: mixed community), for the contig-level ARG search
 process PRODIGAL_CONTIGS {
     tag "${meta.id}"
-    label 'process_medium'
+    label 'process_single'
 
     conda 'bioconda::prodigal=2.6.3 conda-forge::pigz=2.6'
     container "${ workflow.containerEngine in ['singularity', 'apptainer']
@@ -20,26 +16,8 @@ process PRODIGAL_CONTIGS {
     path 'versions.yml'                             , emit: versions
 
     script:
-    def chunks = Math.max(1, task.cpus as int)
     """
-    mkdir -p chunks
-    # deal the contigs out over the chunks, one sequence at a time
-    awk -v n=${chunks} 'BEGIN { c = 0 }
-        /^>/ { c = c % n + 1 }
-        { print > ("chunks/part_" c ".fa") }' ${contigs}
-
-    one() {
-        prodigal -i \$1 -a \$1.faa -o /dev/null -p meta -q
-    }
-    export -f one
-    ls chunks/part_*.fa 2>/dev/null | xargs -P ${chunks} -I{} bash -c 'one {}'
-
-    # join in chunk order, so the same contigs always come out in the same order
-    : > ${meta.id}_proteins.faa
-    for i in \$(seq 1 ${chunks}); do
-        if [ -s chunks/part_\$i.fa.faa ]; then cat chunks/part_\$i.fa.faa >> ${meta.id}_proteins.faa; fi
-    done
-    rm -r chunks
+    prodigal -i ${contigs} -a ${meta.id}_proteins.faa -o /dev/null -p meta -q
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":

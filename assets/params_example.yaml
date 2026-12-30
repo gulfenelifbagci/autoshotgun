@@ -39,6 +39,10 @@ binning_coverage:     multi   # multi: every sample's reads on every assembly (m
 trimmer:              fastp   # fastp: finds the adapter itself and trims poly-G; trimmomatic: to repeat an older study
 assembler:            metaspades   # metaspades: longer contigs; megahit: much faster and lighter, shorter contigs
 
+# Cores of the steps whose RESULT changes with the core count. Keep one value for a whole study, on every machine.
+assembly_cpus:        20      # metaSPAdes / MEGAHIT: a different core count gives a different assembly
+pinned_cpus:          20      # CheckM2, IQ-TREE, dbCAN, CARD, CoverM, DAS Tool, eggNOG-mapper
+
 # =====================================================================================================================
 # Databases (docs/databases.md). Replace YOUR_USER; delete a line, or switch its module off above, to skip its step.
 # =====================================================================================================================
@@ -93,6 +97,7 @@ drep_ani:            "0.95"             # one species cluster
 coverm_min_identity: 95
 coverm_min_aligned:  75
 card_identity:       70
+card_query_cover:    70                # at least this much of the protein must align to count as a CARD hit
 card_evalue:         "0.00001"         # 1e-5, written out (and quoted) so the command is exactly the default one
 card_whole_gene:     80
 gtdbtk_pplacer_cpus: 1

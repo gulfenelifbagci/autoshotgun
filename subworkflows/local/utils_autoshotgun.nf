@@ -56,6 +56,8 @@ def helpMessage() {
       --run_eggnog            eggNOG-mapper on the MAG proteins (off unless asked for; needs --eggnog_db)
       --trimmer               fastp (finds the adapter itself) or trimmomatic            [${params.trimmer}]
       --assembler             metaspades (longer contigs) or megahit (much faster)       [${params.assembler}]
+      --assembly_cpus         Cores for the assembly; fixed so a rerun gives the same contigs [${params.assembly_cpus}]
+      --pinned_cpus           Cores for CheckM2, IQ-TREE, dbCAN, CARD, CoverM, DAS Tool   [${params.pinned_cpus}]
       --binning_coverage      multi (every sample's reads on every assembly) or single   [${params.binning_coverage}]
       --max_cpus / --max_memory   Upper limits for one task                [all of the machine running Nextflow]
 
@@ -248,6 +250,17 @@ def checkStudy() {
     if (!workflow.resume && file("${expected}/pipeline_info/trace.tsv").exists())
         log.warn "results/${params.study}/ already holds a run of this study; files with the same name will be replaced. Use -resume to continue that run, or another --study name for a separate run."
     log.info "Study ${params.study}: results in ${expected}"
+
+    // Containers carry an exact, frozen set of tools; a conda environment file only names versions, and the solver
+    // can pick other builds on another day or another machine. Two runs meant to be compared must not differ here.
+    if (workflow.profile?.contains('conda') || workflow.profile?.contains('mamba'))
+        log.warn "Running with a conda profile. Conda does not pin the tools: a later run, or a run on another machine, " +
+                 "can resolve different builds and give different results. For runs you will compare with each other, " +
+                 "use -profile apptainer (or singularity/docker); the image fixes every tool version."
+    if (!params.max_cpus)
+        log.warn "--max_cpus is not set, so the machine's core count decides how many cores each unpinned step gets. " +
+                 "metaSPAdes and CheckM2 are pinned (--assembly_cpus, --pinned_cpus) and are not affected; other steps " +
+                 "may still differ between machines. Set --max_cpus for runs you will compare."
 }
 
 // Which steps run with the databases given; printed once at the start

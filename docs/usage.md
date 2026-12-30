@@ -102,6 +102,14 @@ Each analysis module can be switched off on its own; its database is then not ne
 | `--trimmer` | `fastp` | `fastp` or `trimmomatic` (to repeat a study run before fastp was the default) |
 | `--assembler` | `metaspades` | `metaspades` or `megahit` (much faster and lighter, shorter contigs) |
 | `--run_eggnog` | `false` | eggNOG-mapper on the MAG proteins; needs `--eggnog_db` |
+| `--assembly_cpus` | `20` | cores for the assembler; pinned so the same reads give the same contigs on any machine |
+| `--pinned_cpus` | `20` | cores for CheckM2, IQ-TREE, dbCAN, CARD, CoverM, DAS Tool, eggNOG-mapper |
+| `--card_query_cover` | `70` | least share of a protein that must align for a CARD hit to count |
+
+**For runs you will compare with each other**, use a container profile (`-profile apptainer`, `singularity` or
+`docker`). A conda environment names tool versions but does not pin them: the solver can choose different builds on
+another day or another machine, and nothing in the output says so. The pipeline warns when a conda profile is used.
+Keep file and sample names to English letters, digits and `. _ -`.
 | `--skip_metaphlan` | `false` | MetaPhlAn species profile, and HUMAnN (which needs it) |
 | `--skip_humann` | `false` | HUMAnN gene families and pathways |
 | `--skip_assembly` | `false` | assembly and everything built on it: read-based analysis only |
